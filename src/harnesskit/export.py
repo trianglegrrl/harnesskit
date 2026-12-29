@@ -13,6 +13,7 @@ from harnesskit import (
     criteria,
     figures,
     identity,
+    isolation,
     lock,
     measure,
     methodlog,
@@ -100,15 +101,36 @@ def _one_harnesskit(context: score.Context) -> dict:
 
 
 def _not_isolated(context: score.Context) -> None:
-    """A project may require what is otherwise only recorded."""
-    if not context.loaded.bench.require_network_isolation:
-        return
+    """Every run says what was cut. A project may require what is otherwise
+    only recorded: then nothing had the network but a declared `prepare`."""
+    required = context.loaded.bench.require_network_isolation
     for run in context.found.runs:
+        if not isinstance(run.record.get("isolated"), dict):
+            raise ExportError(f"{run.name} records no isolation; run again")
+        if not required:
+            continue
         if run.record.get("network") != measure.ISOLATED:
             raise ExportError(
                 f"{run.name}: the project requires network isolation and this "
                 "run was not isolated"
             )
+        if had := isolation.undeclared(run.record):
+            raise ExportError(
+                f"{run.name}: the project requires network isolation and its "
+                f"{', '.join(had)} had the network"
+            )
+
+
+def _isolation(context: score.Context) -> dict:
+    """The network state for a reader, and each run's own map."""
+    keys = ("isolated", "prepare_network")
+    return {
+        "network": isolation.lines(run.record for run in context.found.runs),
+        "isolation": {
+            run.name: {key: run.record.get(key) for key in keys}
+            for run in context.found.runs
+        },
+    }
 
 
 def _rehashed(root: Path, context: score.Context) -> None:
@@ -241,7 +263,7 @@ def _document(
         "harnesskit": _one_harnesskit(context),
         **_which_run(context),
         "configurations": _configurations(context),
-        "network": sorted({r.record.get("network", "") for r in context.found.runs}),
+        **_isolation(context),
         "exported_by": identity.of_this_package(),
         "launchers": dict(context.found.meta.get("launchers", {})),
         "lock": context.found.meta["lock"],

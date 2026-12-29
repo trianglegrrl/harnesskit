@@ -232,6 +232,16 @@ refused (ruled) a results directory name that an explanation of its analysis
 already uses. Runs that both exist before the explanation, in two directories
 of one name, are not told apart.
 
+## What each run's isolation map refuses
+
+The team lead asked that the export carry each run's map and keep refusing a
+mix of isolated and not-isolated runs, a mix being two runs whose maps differ.
+Maps differ legitimately (one tool declares `prepare_network`, another does
+not), and without `require_network_isolation` a mix was never refused, only
+listed. Chosen: a difference is listed and named; it is refused only where
+isolation is required and the command that had the network was not a declared
+`prepare`.
+
 ## Tests written after their code
 
 For the reviewer: where a test on this branch was not first seen failing on the behaviour it holds.
@@ -258,3 +268,4 @@ For the reviewer: where a test on this branch was not first seen failing on the 
 - Round 18: the exit check is a module of its own (`held.py`), set for a scored run, `score`, `export` and `lock add`; pilots and `bench check --imports` have no lock to hold them to. `scoring_imports` is what importing the parsers and mappings loads. Passed before the change: the `protocol_code` case with no warning, and the declared-virtualenv test in `test_between.py`.
 - Rulings on the three questions: the test that a changed `prepare_network` fails `lock verify` passed before the change, as an unknown key.
 - The half-written declarations test (`declarations-half-written`) holds checks that already existed; it passed on first run.
+- The real-isolation test (`test_isolation_linux.py`) checks behaviour that already existed; it was never seen to fail on behaviour. Its `prepare_network = true` case shows the listener is reachable when the network is not cut.

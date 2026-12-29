@@ -47,9 +47,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      # Ubuntu's AppArmor stops an unprivileged `unshare -rn`, which the kit uses
+      # to cut the network; without this the real-isolation tests skip.
+      - name: Allow unprivileged user namespaces
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # The kit has no dependencies; the tests need only pytest.
       - run: python -m pip install pytest==9.2.0
-      - run: python -m pytest -q -p no:cacheprovider --durations=10
+      - run: python -m pytest -q -rs -p no:cacheprovider --durations=10
 
   macos-release:
     name: Test macos-latest Python ${{ matrix.python }}
@@ -66,4 +71,4 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install pytest==9.2.0
-      - run: python -m pytest -q -p no:cacheprovider --durations=10
+      - run: python -m pytest -q -rs -p no:cacheprovider --durations=10

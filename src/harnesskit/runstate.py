@@ -76,7 +76,9 @@ class State:
     def directory(self, job: Job) -> Path | None:
         if not install.uses(job):
             return None
-        return self.install_root / install.key(self.machine.root, job)
+        return self.install_root / install.key(
+            self.machine.root, job, bool(self.machine.prefix)
+        )
 
     def _install(self, job: Job, folder: Path, directory: Path) -> tuple[str, dict]:
         record = runprepare.installed(self.machine, job, folder, directory)

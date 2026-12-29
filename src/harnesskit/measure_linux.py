@@ -3,11 +3,12 @@
 Written from systemd-run(1) and the kernel's cgroup-v2 documentation
 (memory.peak, Linux 5.19 or later).
 
-Run on Linux (Ubuntu, kernel 7.0, systemd 255, Python 3.12, commit c813267),
+Run on Linux (Ubuntu, kernel 7.0, systemd 255, Python 3.12),
 SystemdMeasurer called directly: the peak of a parent and child together, a
 non-zero exit status passed through, and a time limit that killed the command,
-gave no peak and left no scope. NOT YET RUN ON LINUX: a whole `hk bench run`,
-with envshim under the scope. The unit tests here use fakes.
+gave no peak and left no scope. A whole `hk bench run`, with envshim, taskset
+and unshare under the scope, is tests/test_isolation_linux.py. The unit tests
+of this module use fakes.
 """
 
 from __future__ import annotations

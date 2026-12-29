@@ -36,12 +36,14 @@ def uses(job) -> bool:
     return version_uses(tool) or named_in(tool.run, tool.prepare, job.config.prepare)
 
 
-def key(root: Path, job) -> str:
+def key(root: Path, job, cut: bool) -> str:
     """The artefact's hash, and what preparing from it involves: the command,
     the files of the repository it names and everything with a declared hash
     that it could reach. A config's values, tree, threads and cpus count only
     when the config has its own prepare, the numbers only if it names them: the
-    tool's may name none of these."""
+    tool's may name none of these. `cut` says this machine cuts the network:
+    with the tool's `prepare_network` it decides whether prepare ran with it
+    cut, and a reused install must be true to the run that reuses it."""
     command = job.config.prepare or job.tool.prepare
     values = commands.declared_values(root, job.tool, job.tree, job.config)
     named = pipeline.paths(root, command, values)
@@ -59,6 +61,7 @@ def key(root: Path, job) -> str:
     how = {
         "declared": {a.path: artefacts.digest(root, a) for a in items},
         "command": list(command),
+        "network_cut": cut and not job.tool.prepare_network,
         "values": {k: str(v) for k, v in job.config.values.items() if own},
         "given": {
             name: getattr(job.config, name)
