@@ -415,7 +415,7 @@ It ends with `n=4 exact=4` for each of three repetitions and writes `../export`.
 ## What has and has not run on Linux
 
 The full test suite passed on Linux (Ubuntu, kernel 7.0, Python 3.12.3, a
-machine with no java) with `unshare -rn` allowed: 1024 tests. Over 200 of
+machine with no java) with `unshare -rn` allowed: 1028 tests. Over 200 of
 them run commands behind the real `unshare`; the tests of the isolation rules themselves stand in for it.
 
 `tests/test_isolation_linux.py` runs `hk` from `lock add` to `export` on a small
