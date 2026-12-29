@@ -410,26 +410,33 @@ It ends with `n=4 exact=4` for each of three repetitions and writes `../export`.
 
 ## What has and has not run on Linux
 
-The full test suite passed on Linux at commit 5deb9ee, with Python 3.12.3 on a
-machine with no java. Network isolation was unavailable on that machine, so it
-has not been exercised there.
+The full test suite passed on Linux (Ubuntu, kernel 7.0, Python 3.12.3, a
+machine with no java) with `unshare -rn` allowed: 1017 tests, at commit 4e8c2bd
+plus `tests/test_isolation_linux.py`. Over 200 of them run commands behind the
+real `unshare`; the tests of the isolation rules themselves stand in for it.
 
-Run on Ubuntu with kernel 7.0, systemd 255 and Python 3.12, at commit c813267:
+`tests/test_isolation_linux.py` runs `hk` from `lock add` to `export` on a small
+project, and is skipped where the network cannot be cut. There:
 
-- `measure_linux.py` called directly: a parent holding 60 MB with a child
-  holding 300 MB read 390,729,728 bytes, `publishable`, method `cgroup-v2`;
-  an exit status of 7 passed through; a 2 s limit on a 30 s sleep killed it,
-  with no peak, not publishable and no scope left behind;
-- `unshare -rn true`, which failed, so the run is "network not isolated".
+- the tools, the converter and each `version_cmd` could not reach a listener on
+  loopback or an outside address (`ENETUNREACH`) or resolve a name;
+- a `prepare` could not reach the listener, and did with
+  `prepare_network = true`;
+- `run.json` recorded each kind of command, and the export "isolated", also
+  with `require_network_isolation = true`;
+- `envshim.py`, `taskset` pinning to `cpus` and `unshare` ran inside the systemd
+  scope, the memory figures were publishable and the export judged `peak_mb`;
+- a command saw itself as uid 0, and what it wrote belonged to the user who ran
+  `hk`. A tool that refuses to run as root would refuse here.
 
-Not checked on Linux, or run only against stand-ins:
+The export says only whether the runs were isolated: that a `prepare` had the
+network is in `run.json`, not in `export.json`.
 
-- `envshim.py` under the scope;
-- `hk bench run` from end to end with the cgroup measurer;
-- pinning a config to `cpus` with `taskset`;
-- a successful `unshare -rn`, and what it does to a `prepare` or a conversion
-  that expects the network;
-- publishable memory figures in the export: `peak_mb` and a criterion on it.
+Run earlier, on Ubuntu with systemd 255, at commit c813267, `measure_linux.py`
+called directly: a parent holding 60 MB with a child holding 300 MB read
+390,729,728 bytes, `publishable`, method `cgroup-v2`; an exit status of 7
+passed through; a 2 s limit on a 30 s sleep killed it, with no peak, not
+publishable and no scope left behind.
 
 On macOS the memory figure is the largest single process, every record says
 `publishable: false`, and the export leaves it out.
