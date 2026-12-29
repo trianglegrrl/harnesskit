@@ -784,6 +784,9 @@ line, `#` comments) it exits 0 only when the moved keys are exactly those.
 
 The limits as `README.md` states them, word for word.
 
+- Network isolation cuts the network interfaces, not filesystem unix sockets,
+  so a tool could still reach a local daemon that has network access. This
+  follows from how network namespaces work and has not been tested.
 - Prose in an `Explains` entry of the method log is held by no lock; it cannot
   change what `hk` does, and export carries its text.
 - `terms_state` ("cleared" or "approval-pending", on a tool, tree or
