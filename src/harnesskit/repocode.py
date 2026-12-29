@@ -1,0 +1,56 @@
+"""The tracked files of the repository that Python can import, each of which a
+lock holds in one of its two hashes: the protocol's, for the directories the
+project names in `protocol_code` and whatever the declarations name; else the
+subject's. So no import reaches code that no hash holds."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Container
+from pathlib import Path
+
+from harnesskit import artefacts, gitrepo, hashing
+from harnesskit.declare_model import Bench
+
+IMPORTABLE = (".py", ".pyc", ".pyd", ".so")
+
+
+def tracked(root: Path) -> list[str]:
+    """Those git tracks anywhere in the repository, relative to the project: a
+    tracked file is hashed wherever it is, `ignore_dirs` included. `root` must
+    be resolved."""
+    top = gitrepo.top(root)
+    if top is None:
+        raise gitrepo.GitError(f"{root}: not a git repository")
+    top = top.resolve()
+    return sorted(
+        Path(os.path.relpath(top / name, root)).as_posix()
+        for name in gitrepo.tracked(top)
+        if name.endswith(IMPORTABLE)
+    )
+
+
+def _hashes(root: Path, names: list[str]) -> dict[str, str]:
+    return {
+        name: hashing.sha256_file(root / name)
+        if (root / name).is_file()
+        else artefacts.MISSING
+        for name in names
+    }
+
+
+def protocol_code(root: Path, bench: Bench) -> dict[str, str]:
+    """Those below the directories of `protocol_code`."""
+    folders = [root / name for name in bench.protocol_code]
+    names = [
+        name
+        for name in tracked(root)
+        if any((root / name).is_relative_to(folder) for folder in folders)
+    ]
+    return _hashes(root, names)
+
+
+def subject_code(root: Path, bench: Bench, held: Container[str]) -> dict[str, str]:
+    """Every other one: what the protocol does not hold is the subject's."""
+    names = [n for n in tracked(root) if n not in held]
+    return _hashes(root, names)

@@ -1,0 +1,53 @@
+[project]
+remote = "origin"
+env_pass = ["HK_EDIT", "HK_LATE", "HK_LOG", "HK_MARKER", "HK_MODE", "HK_PLANT", "HK_REPO"]
+
+[project.launchers]
+python3 = []
+java = ["-jar"]
+
+[analysis.speed]
+inclusion_rule = "Runs offline."
+max_no_call = 0.2
+
+[[tree]]
+id = "pt"
+artefact = { path = "trees/tree.txt", sha256 = "ea6ff6dfdf245717eae45009789e729c85a79ec321d099581c309ae5bf740589" }
+terms = "public"
+
+[[tool]]
+id = "subject"
+status = "run"
+subject = true
+version = "1.0"
+artefact = { path = "tools/model.txt", sha256 = "d30a3acdada9aa6a5aca2270cb1cd9177dfafb73375e24b79eb70a8abdb59a7d" }
+terms = "MIT"
+settings_source = "docs"
+timeout_s = 30
+run = ["python3", "-c", "import os,pathlib; pathlib.Path(os.environ['HK_MARKER']).touch()"]
+wrapper = "tools/classifier.py"
+parser = "project_bench:parse"
+
+[[dataset]]
+id = "cohort"
+public = true
+manifest = "data/cohort.sha256"
+samples = "data/cohort.samples"
+
+[[input]]
+id = "cohort-in"
+dataset = "cohort"
+tools = ["subject"]
+format = "txt"
+made_by = "as published"
+manifest = "data/cohort.sha256"
+
+[[config]]
+id = "main"
+analysis = ["speed"]
+tool = "subject"
+input = "cohort-in"
+tree = "pt"
+threads = 1
+repetitions = 2
+primary = true

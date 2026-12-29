@@ -1,0 +1,27 @@
+[[truth]]
+id = "mother-child"
+kind = "pair-consistency"
+labels_made_by = "none: pedigree records"
+shares = { reference_data = ["TODO"], conventions = [], code = [], people = [] }
+config_pairs = []
+pairs = "data/cohort.pairs.tsv"
+shares_reason = ""
+cannot_show = "A shared systematic error gives both relatives the same wrong call."
+
+[[truth]]
+id = "lab-typing"
+kind = "independent-data"
+labels_made_by = "a laboratory assay"
+shares = { reference_data = [], conventions = [] }
+shares_reason = "The assay reads no reference and no tree."
+cannot_show = "Errors below the depth the assay resolves."
+
+[[truth]]
+id = "thinned"
+kind = "self-consistency"
+labels_made_by = "each tool's own full-depth call"
+shares = { reference_data = [] }
+shares_reason = "The truth for a tool is its own call."
+configs = [["betacall-other", "betacall-vcf"]]
+pairs = "data/cohort.pairs.tsv"
+cannot_show = "Whether the full-depth call is right."

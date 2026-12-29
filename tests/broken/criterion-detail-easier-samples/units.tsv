@@ -1,0 +1,14 @@
+# one unit per line: subject relation, depth, rival relation, depth ('-' = none)
+# the subject declines the two shallow units and is deeper on no unit
+no call	-	exact	1
+no call	-	exact	1
+shallower	1	exact	2
+exact	2	exact	2
+exact	2	exact	2
+exact	2	exact	2
+exact	2	exact	2
+exact	2	exact	2
+exact	2	exact	2
+exact	2	exact	2
+exact	2	exact	2
+exact	2	exact	2

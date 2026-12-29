@@ -1,0 +1,15 @@
+[[truth]]
+id = "mother-child"
+kind = "pair-consistency"
+labels_made_by = "none: pedigree records"
+shares = { reference_data = ["ref-1"], conventions = [] }
+pairs = "data/cohort.pairs.tsv"
+cannot_show = "A shared systematic error gives both relatives the same wrong call."
+
+[[truth]]
+id = "lab-typing"
+kind = "independent-data"
+labels_made_by = "a laboratory assay"
+shares = { reference_data = [], conventions = [] }
+shares_reason = ""
+cannot_show = "Errors below the depth the assay resolves."

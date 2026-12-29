@@ -1,0 +1,28 @@
+[[truth]]
+id = "lab"
+kind = "independent-data"
+labels_made_by = "an assay"
+labels = "data/truth.tsv"
+dataset = "cohort"
+shares = { reference_data = ["ref-1"] }
+cannot_show = "Little."
+
+[[truth]]
+id = "relatives"
+kind = "pair-consistency"
+labels_made_by = "none: pedigree records"
+pairs = "data/pairs.tsv"
+shares = { reference_data = [] }
+shares_reason = "The pairing reads no tool."
+cannot_show = "A shared error."
+
+[[truth]]
+id = "own"
+kind = "self-consistency"
+labels_made_by = "each tool's own call"
+config_pairs = [["subject-thin", "subject"]]
+pairs = "data/self.tsv"
+dataset = "cohort-thin"
+shares = { reference_data = [] }
+shares_reason = "The truth for a tool is its own call."
+cannot_show = "Whether that call is right."

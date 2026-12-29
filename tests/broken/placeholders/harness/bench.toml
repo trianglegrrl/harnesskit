@@ -1,0 +1,118 @@
+[project]
+remote = "origin"
+
+[project.launchers]
+python3 = []
+java = ["-jar"]
+
+[analysis.speed-accuracy]
+scoring_trees = ["reftree-2"]
+inclusion_rule = "Has a paper and a release that runs offline."
+protocol_files = ["scorer.py", "truth_labels.tsv"]
+max_no_call = 0.02
+
+[[tree]]
+id = "reftree-2"
+mapping = "scorer:reftree"
+artefact = { path = "trees/reftree2.xml", sha256 = "TODO", url = "https://example.org/tree.xml" }
+terms = "Terms read at the download page."
+
+[[tree]]
+id = "reftree-2-betacall"
+artefact = { path = "trees/reftree2-h3.zip", sha256 = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" }
+terms = "Terms read at the download page."
+adapted_from = "reftree-2"
+differences = "trees/differences.tsv"
+
+[[tool]]
+id = "alphacall"
+status = "run"
+subject = true
+version = "1.0"
+artefact = { path = "tools/subject.bin", sha256 = "5f6ae699ac086e9e8a9551b1e9a010bdf84244ffca85407316d451efb468add2" }
+terms = "MIT (LICENSE)"
+settings_source = "https://example.org/alphacall/docs"
+timeout_s = 3600
+parser = "project_bench:parse_alphacall"
+
+[[tool]]
+id = "betacall"
+status = "run"
+artefact = { path = "tools/betacall.jar", sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }
+runtime = ""
+terms = "TODO: read the licence"
+version_cmd = ["java", "-jar", "{artefact}", "--version"]
+settings_source = "https://example.org/betacall/docs"
+invocation = "batch"
+stochastic = false
+timeout_s = 3600
+run = ["wrappers/betacall.sh", "{artefact}", "{input}", "{output}"]
+output = "file"
+wrapper = "wrappers/betacall.sh"
+parser = "project_bench:parse_betacall"
+ranked_output = "top"
+
+[[tool]]
+id = "oldtool"
+status = "excluded"
+reason = "No release runs offline."
+
+[[dataset]]
+id = "cohort"
+public = true
+pilot_only = false
+manifest = "data/cohort.sha256"
+samples = "data/cohort.samples"
+pairs = "data/cohort.pairs.tsv"
+
+[[dataset]]
+id = "cohort-thin"
+public = true
+manifest = "data/cohort-thin.sha256"
+samples = "data/cohort-thin.samples"
+derived_from = "cohort"
+made_by = ["samtools", "view", "-s", "{seed}.{fraction}"]
+depths = ["TODO"]
+seeds = [1, 2]
+
+[[input]]
+id = "cohort-vcf"
+dataset = "cohort"
+tools = ["alphacall", "betacall"]
+format = "vcf"
+made_by = "as published"
+manifest = "data/cohort.vcf.sha256"
+sample_files = "data/cohort.files.tsv"
+
+[[config]]
+id = "alphacall-vcf"
+analysis = ["speed-accuracy"]
+tool = "alphacall"
+input = "cohort-vcf"
+tree = "reftree-2"
+values = { tree_type = "flat" }
+threads = 1
+repetitions = 3
+primary = true
+max_failed = 0.0
+
+[[config]]
+id = "betacall-vcf"
+analysis = ["speed-accuracy"]
+tool = "betacall"
+input = "cohort-vcf"
+tree = "reftree-2-betacall"
+threads = 1
+repetitions = 3
+primary = true
+max_no_call = 0.05
+
+[[config]]
+id = "betacall-other"
+analysis = ["speed-accuracy"]
+tool = "betacall"
+input = "cohort-vcf"
+tree = "reftree-2"
+threads = 4
+repetitions = 1
+primary = false

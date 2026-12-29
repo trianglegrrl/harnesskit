@@ -1,0 +1,17 @@
+[[truth]]
+id = "mother-child"
+kind = "self-consistency"
+config_pairs = [["alphacall-vcf", "ghost"], ["alphacall-vcf", "alphacall-vcf"], ["alphacall-vcf", "betacall-vcf"]]
+labels_made_by = "none: pedigree records"
+shares = { reference_data = ["ref-1"], conventions = [], code = [], people = [] }
+pairs = "data/cohort.pairs.tsv"
+shares_reason = ""
+cannot_show = "A shared systematic error gives both relatives the same wrong call."
+
+[[truth]]
+id = "lab-typing"
+kind = "independent-data"
+labels_made_by = "a laboratory assay"
+shares = { reference_data = [], conventions = [] }
+shares_reason = "The assay reads no reference and no tree."
+cannot_show = "Errors below the depth the assay resolves."

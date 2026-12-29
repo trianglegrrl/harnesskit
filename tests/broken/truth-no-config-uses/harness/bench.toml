@@ -1,0 +1,165 @@
+[project]
+remote = "origin"
+env_pass = ["HK_EDIT", "HK_LATE", "HK_LOG", "HK_MARKER", "HK_MODE", "HK_PLANT", "HK_REPO"]
+
+[project.launchers]
+python3 = []
+java = ["-jar"]
+
+[analysis.accuracy]
+scoring_trees = ["pt", "alt"]
+inclusion_rule = "Runs offline."
+max_no_call = 0.2
+canary_conflict_floor = 0.2
+
+[[analysis.accuracy.criterion]]
+measure = "conflicts"
+compare = "subject-vs-each"
+rule = "not-worse"
+test = "mcnemar-exact"
+alpha = 0.05
+
+[[analysis.accuracy.criterion]]
+measure = "exact"
+compare = "subject-vs-each"
+rule = "not-worse"
+test = "mcnemar-exact"
+alpha = 0.05
+guard = ["detail"]
+
+[[analysis.accuracy.criterion]]
+measure = "pair-conflicts"
+compare = "subject-vs-each"
+rule = "not-worse"
+test = "mcnemar-exact"
+alpha = 0.05
+
+[[analysis.accuracy.criterion]]
+measure = "pair-conflicts"
+compare = "subject-vs-each"
+rule = "not-worse"
+
+[[analysis.accuracy.criterion]]
+measure = "wall_s"
+compare = "config-vs-config"
+a = "subject"
+b = "subject-2threads"
+rule = "within-margin"
+margin = 1000
+
+[[analysis.accuracy.criterion]]
+measure = "peak_mb"
+compare = "subject-vs-each"
+rule = "not-worse"
+
+
+[[tree]]
+id = "pt"
+artefact = { path = "trees/pt.txt", sha256 = "3dd25212487ae3cd08807e88687f8b11cf27f6e768364233bef8a27c6a39bbe7" }
+terms = "public"
+mapping = "mapping:tree"
+
+[[tree]]
+id = "alt"
+artefact = { path = "trees/alt.txt", sha256 = "1c314c1eb76e8f23558e611ad4da00f277817fb20d3e2b5136b15c1a2ffa33b0" }
+terms = "public"
+mapping = "mapping:tree"
+adapted_from = "pt"
+differences = "trees/alt-differences.tsv"
+
+[[converter]]
+id = "caller"
+artefact = { path = "tools/convert.py", sha256 = "8e573a8082e78f0d6a7e864814e663dc49050b3a4b600e08ace0783643070377" }
+terms = "MIT"
+settings_source = "docs"
+run = ["python3", "{artefact}", "{input}", "{output}"]
+
+[[tool]]
+id = "subject"
+status = "run"
+subject = true
+version = "1.0"
+artefact = { path = "tools/model.txt", sha256 = "5d235ab95a278e4fa40a59342a6f45035789ab8e002b1adeba12d09c8ccd3339" }
+terms = "MIT"
+settings_source = "docs"
+timeout_s = 30
+run = ["python3", "tools/classifier.py", "{artefact}", "{input}", "{output}"]
+wrapper = "tools/classifier.py"
+parser = "project_bench:parse"
+
+[[tool]]
+id = "other"
+status = "run"
+
+artefact = { path = "tools/other.txt", sha256 = "2a9cc5243b9448512177efb2894dfb9c8ac2245d332b6fb658b8d4c085047b23" }
+terms = "MIT"
+settings_source = "docs"
+timeout_s = 30
+run = ["python3", "tools/classifier.py", "{artefact}", "{input}", "{output}"]
+wrapper = "tools/classifier.py"
+parser = "project_bench:parse"
+
+[[tool]]
+id = "webonly"
+status = "excluded"
+reason = "web only"
+
+[[dataset]]
+id = "cohort"
+public = true
+manifest = "data/cohort.sha256"
+samples = "data/cohort.samples"
+pairs = "data/pairs.tsv"
+
+[[input]]
+id = "cohort-raw"
+dataset = "cohort"
+tools = ["subject"]
+format = "txt"
+made_by = "as published"
+manifest = "data/cohort.sha256"
+
+[[input]]
+id = "cohort-called"
+dataset = "cohort"
+tools = ["other"]
+format = "txt"
+made_by = "caller"
+from_input = "cohort-raw"
+manifest = "data/called.sha256"
+
+[[config]]
+id = "subject"
+analysis = ["accuracy"]
+tool = "subject"
+input = "cohort-raw"
+tree = "pt"
+threads = 1
+repetitions = 2
+primary = true
+
+[[config]]
+id = "subject-2threads"
+analysis = ["accuracy"]
+tool = "subject"
+input = "cohort-raw"
+tree = "pt"
+threads = 2
+repetitions = 2
+primary = false
+
+[[config]]
+id = "other"
+analysis = ["accuracy"]
+tool = "other"
+input = "cohort-called"
+tree = "pt"
+threads = 1
+repetitions = 2
+primary = true
+
+[[dataset]]
+id = "c"
+public = true
+manifest = "data/c.sha256"
+samples = "data/c.samples"

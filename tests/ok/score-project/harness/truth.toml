@@ -1,0 +1,17 @@
+[[truth]]
+id = "lab"
+kind = "independent-data"
+labels_made_by = "an assay"
+labels = "data/truth.tsv"
+dataset = "cohort"
+shares = { reference_data = ["ref-1"] }
+cannot_show = "Little."
+
+[[truth]]
+id = "relatives"
+kind = "pair-consistency"
+labels_made_by = "none: pedigree records"
+pairs = "data/pairs.tsv"
+shares = { reference_data = [] }
+shares_reason = "The pairing reads no tool."
+cannot_show = "A shared error."
