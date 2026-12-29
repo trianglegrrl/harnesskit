@@ -422,7 +422,7 @@ them run commands behind the real `unshare`; the tests of the isolation rules th
 project, and is skipped where the network cannot be cut. There:
 
 - the tools, the converter and each `version_cmd` could not reach a listener on
-  loopback or an outside address (`ENETUNREACH`) or resolve a name;
+  loopback or an outside address (`ENETUNREACH`);
 - a `prepare` could not reach the listener, and did with
   `prepare_network = true`;
 - `run.json` and the export recorded each kind of command and named the

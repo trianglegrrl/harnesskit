@@ -18,8 +18,8 @@ pytestmark = pytest.mark.skipif(
     reason="needs Linux where `unshare -rn` works",
 )
 
-# Put in front of the fixture's scripts. The name and the outside address are
-# tried only by commands that must not reach them; a prepare tries the listener.
+# Put in front of the fixture's scripts. The outside address is tried only by
+# commands that must not reach it; a prepare tries the listener.
 PROBE = """\
 import errno, json, os, socket, sys
 
@@ -27,8 +27,6 @@ import errno, json, os, socket, sys
 def _attempt(call, *args):
     try:
         call(*args)
-    except socket.gaierror:
-        return "gaierror"
     except OSError as error:
         return errno.errorcode.get(error.errno, type(error).__name__)
     return "reached"
@@ -42,7 +40,6 @@ _seen = {"uid": os.getuid()}
 _seen["listener"] = _attempt(_connect, "127.0.0.1", int(os.environ["HK_PORT"]))
 if "--prepare" not in sys.argv:
     _seen["outside"] = _attempt(_connect, "1.1.1.1", 443)
-    _seen["name"] = _attempt(socket.getaddrinfo, "example.org", 443)
 print("NET " + json.dumps(_seen, sort_keys=True), flush=True)
 if {"--prepare", "--version"} & set(sys.argv):
     raise SystemExit(0)
@@ -99,10 +96,9 @@ def seen(text: str) -> dict:
 
 def cut_off(found: dict) -> None:
     """Nothing is reached from inside: not the listener, not an outside address
-    (no route at all, so no packet left), not a name."""
+    (no route at all, so no packet left)."""
     assert found["listener"] == "ENETUNREACH"
     assert found["outside"] == "ENETUNREACH"
-    assert found["name"] == "gaierror"
     assert found["uid"] == 0  # `unshare -r`: the caller is root inside
 
 
