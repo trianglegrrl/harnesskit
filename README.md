@@ -198,13 +198,14 @@ It ends with `n=4 exact=4` for each of three repetitions and writes `../export`.
 - **`prepare`**. A tool's own runs once for every config of the tool, so it may
   not name `{threads}`, `{cpus}`, `{tree}` or a value; put such a `prepare` on
   each config. Configs with their own `prepare` share an `{install}` only if
-  they have the same tree and values, and the same `{threads}` and `{cpus}`
-  where it names them. A config whose `run`, `prepare` or `version_cmd` names
-  `{install}` may not have a `prepare` that names `{work}`: a reused install
-  skips `prepare`, so `{work}` would be empty; write everything it makes under
-  `{install}`. `prepare`'s working directory is the one `{work}` names, with an
-  install too, so a file it writes by a relative path is also lost on reuse,
-  and `bench check` cannot see that.
+  they have the same tree and values, the same `{threads}` and `{cpus}` where
+  it names them, and their `prepare` would run with the network cut alike. A
+  config whose `run`, `prepare` or `version_cmd` names `{install}` may not have
+  a `prepare` that names `{work}`: a reused install skips `prepare`, so
+  `{work}` would be empty; write everything it makes under `{install}`.
+  `prepare`'s working directory is the one `{work}` names, with an install too,
+  so a file it writes by a relative path is also lost on reuse, and `bench
+  check` cannot see that.
 - **What may start** is a hashed file (artefact, resource, wrapper, protocol
   file), a program under `{install}`, or a launcher declared in
   `[project.launchers]` with the options it may take before its program, for

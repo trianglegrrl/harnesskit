@@ -291,6 +291,8 @@ is `$XDG_CACHE_HOME` or `~/.cache`. `<artefact>` is the first 16 characters of
 the tool artefact's declared hash. `<how>` hashes:
 
 - the `prepare` command as declared;
+- whether prepare ran with the network cut: this machine can cut it and the
+  tool does not declare `prepare_network`;
 - the digests of the tool's artefact and resources, and of the tree's when the
   config has its own `prepare`;
 - the hashes of the repository files the command names;

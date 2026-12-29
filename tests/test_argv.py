@@ -322,9 +322,9 @@ def test_a_file_named_through_a_resource_is_part_of_the_install_key(plain):
     root = plain("key-resource-setup")
     job = loaded_job(root)
     assert "tools/lib/setup.py" in runplan._scripts(root, job)
-    before = install.key(root, job)
+    before = install.key(root, job, False)
     (root / "tools/lib/setup.py").write_text("changed", encoding="utf-8")
-    assert install.key(root, job) != before
+    assert install.key(root, job, False) != before
 
 
 @pytest.mark.parametrize(
@@ -353,9 +353,9 @@ def test_broken_template_with_no_value_names_no_file_quietly(plain, token):
 def test_a_directory_named_in_prepare_is_part_of_the_install_key(plain):
     root = plain("key-resource-directory")
     job = loaded_job(root)
-    before = install.key(root, job)
+    before = install.key(root, job, False)
     (root / "tools/lib/a.py").write_text("changed", encoding="utf-8")
-    assert install.key(root, job) != before
+    assert install.key(root, job, False) != before
 
 
 def test_broken_install_key_for_a_directory_nothing_declares(plain):
@@ -364,7 +364,7 @@ def test_broken_install_key_for_a_directory_nothing_declares(plain):
     loaded = declare.load(root)
     (job,) = runplan.select(root, loaded, "speed", True)
     with pytest.raises(install.InstallError, match="tools/loose.*declared digest"):
-        install.key(root, job)
+        install.key(root, job, False)
 
 
 @pytest.mark.parametrize(
