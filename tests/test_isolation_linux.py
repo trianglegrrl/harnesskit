@@ -131,7 +131,10 @@ def test_the_network_is_cut_for_every_command(
     assert hk("bench", "export", *where, "--out", str(out)) == 0
 
     meta = load(results / "run.json")
-    assert meta["network"] == "isolated"
+    line = "isolated"
+    if prepare_network:
+        line = "isolated; prepare of subject had the network"
+    assert meta["network"] == line
     assert meta["prepare_network"] == {"subject": prepare_network}
     assert meta["isolated"] == {
         "run": True,
@@ -140,7 +143,10 @@ def test_the_network_is_cut_for_every_command(
         "version_cmd": True,
     }
     document = load(out / "export.json")
-    assert document["network"] == ["isolated"]
+    assert document["network"] == [line]
+    assert {r["prepare_network"] for r in document["isolation"].values()} == (
+        {prepare_network, False}
+    )
     (memory,) = [c for c in document["criteria"] if c["measure"] == "peak_mb"]
     judged = not memory["verdict"].startswith("cannot be evaluated")
     assert judged == measure_linux.available()  # only a cgroup peak is published

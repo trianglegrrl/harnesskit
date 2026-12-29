@@ -24,6 +24,7 @@ from harnesskit import (
     gitrepo,
     hashing,
     identity,
+    isolation,
     lock,
     measure,
     pipeline,
@@ -248,7 +249,7 @@ def _execute(
         record = _identity(root, job, locked) | result
         record |= {"order": position, "repetition": number, "started": started}
         record |= {"tool_version": versions[job.config.id]}
-        record["network"] = state.machine.network
+        record |= isolation.of_run(job, state.machine.network)
         _write_json(state.results / "runs" / name / "record.json", record)
         records.append(record)
         if job.tool.stochastic and job.keep:
@@ -313,7 +314,7 @@ def _record_run(
             "preparation": list(summary.preparation),
             "launchers": launchers,
             "environment": environments,
-            "network": "; ".join(sorted({r["network"] for r in summary.records})),
+            "network": "; ".join(isolation.lines(summary.records)),
             "prepare_network": runplan.prepare_network(jobs),
             "isolated": runplan.isolated_by_kind(
                 jobs, all(r["network"] == measure.ISOLATED for r in summary.records)

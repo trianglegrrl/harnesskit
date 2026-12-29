@@ -394,7 +394,10 @@ pinned; wall and CPU time, peak memory, how it was measured and whether it is
 publishable; the status (`ok`, `failed`, `cannot-read`) and reason; row, call,
 no-call and failed counts, and flags; the hash of `calls.tsv`; the install name
 and hash; order, repetition and start time; the machine and its cores; the
-network state; `page_cache_dropped` (always false); whether it is a pilot; the
+network state, `isolated` (each kind of declared command the run went through:
+`run`, `prepare`, `conversion`, `version_cmd`, and whether it ran with no
+network) and `prepare_network`; `page_cache_dropped` (always false); whether it
+is a pilot; the
 harnesskit that made it (version and a digest of its source); and the protocol
 hash, subject hash and lock commit.
 
@@ -457,13 +460,21 @@ Where `unshare -rn` works, on Linux, every command a project declares runs
 behind it: tools, `prepare`, converters and each `version_cmd`. Elsewhere the
 run records `network not isolated` and `bench run` says why. A tool with
 `prepare_network = true` has its `prepare`, and nothing else, run with the
-network, even where isolation is required; `run.json` says so. Parsers and
+network, even where isolation is required; `run.json`, each record and the
+export say so. The `network` line of `run.json` and `export.json` then reads,
+for example, `isolated; prepare of subject had the network`. Parsers and
 mappings are imported into `hk` and are not isolated.
 
 With `require_network_isolation`, a scored run is refused before anything
 runs when the machine cannot isolate, as is an export of a run that was not
 isolated. `lock add` and `lock verify --run-version-cmd` are refused in that
 case only when they have a `version_cmd` to run.
+
+Runs may differ in their `isolated` maps: a tool with `prepare_network` differs
+from one without. The export carries each run's map and refuses a run that
+records none. Only with `require_network_isolation` does a difference stop it:
+then every command of every run must have been cut, except a `prepare` whose
+tool declares `prepare_network`.
 
 ## 8. The lock
 
@@ -632,7 +643,9 @@ writes nothing, when:
 - anything in section 9 refuses;
 - the runs were not all made by one harnesskit source;
 - a run failed;
-- isolation is required and a run was not isolated;
+- isolation is required and a run was not isolated, or had the network for a
+  command other than a declared `prepare`;
+- a run records no `isolated` map;
 - anything it touches (tool, tree, scoring tree, converter) is
   `approval-pending`;
 - a run is flagged and no `Explains` entry of the analysis names it as
@@ -670,7 +683,7 @@ directory's name, the run's start and the other scored results of the same
 hashes in its parent directory; the lock, its commit, `head` and the two
 hashes; `changed_since_lock`; per config, its platform (operating system,
 kernel release, architecture) and each run's `install_sha256`; the network
-states; launchers; artefact hashes; the criteria; each truth with what it is
+states, and per run `isolation`: its `isolated` map and `prepare_network`; launchers; artefact hashes; the criteria; each truth with what it is
 reported as, `cannot_show`, `labels_made_by`, `shares` and `shares_reason`;
 relation changes and disagreement between repetitions; excluded tools with
 reasons; `not_run`; adapted trees with the text of `differences` or

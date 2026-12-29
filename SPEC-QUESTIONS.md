@@ -232,6 +232,16 @@ refused (ruled) a results directory name that an explanation of its analysis
 already uses. Runs that both exist before the explanation, in two directories
 of one name, are not told apart.
 
+## What each run's isolation map refuses
+
+The team lead asked that the export carry each run's map and keep refusing a
+mix of isolated and not-isolated runs, a mix being two runs whose maps differ.
+Maps differ legitimately (one tool declares `prepare_network`, another does
+not), and without `require_network_isolation` a mix was never refused, only
+listed. Chosen: a difference is listed and named; it is refused only where
+isolation is required and the command that had the network was not a declared
+`prepare`.
+
 ## Tests written after their code
 
 For the reviewer: where a test on this branch was not first seen failing on the behaviour it holds.

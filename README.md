@@ -422,15 +422,12 @@ project, and is skipped where the network cannot be cut. There:
   loopback or an outside address (`ENETUNREACH`) or resolve a name;
 - a `prepare` could not reach the listener, and did with
   `prepare_network = true`;
-- `run.json` recorded each kind of command, and the export "isolated", also
-  with `require_network_isolation = true`;
+- `run.json` and the export recorded each kind of command and named the
+  `prepare` that had the network, also with `require_network_isolation = true`;
 - `envshim.py`, `taskset` pinning to `cpus` and `unshare` ran inside the systemd
   scope, the memory figures were publishable and the export judged `peak_mb`;
 - a command saw itself as uid 0, and what it wrote belonged to the user who ran
   `hk`. A tool that refuses to run as root would refuse here.
-
-The export says only whether the runs were isolated: that a `prepare` had the
-network is in `run.json`, not in `export.json`.
 
 Run earlier, on Ubuntu with systemd 255, at commit c813267, `measure_linux.py`
 called directly: a parent holding 60 MB with a child holding 300 MB read
@@ -456,7 +453,9 @@ Every command a project declares is run behind the same prefix: tools,
 `prepare`, converters and each `version_cmd`, `lock add`'s and
 `--run-version-cmd`'s included. A tool whose `prepare` must download sets
 `prepare_network = true` under its `[[tool]]`: that `prepare` alone runs with
-the network, even where isolation is required, and `run.json` says so. With the requirement set, `lock
+the network, even where isolation is required. `run.json` and `export.json` say
+so: their `network` line names the command that had the network, and
+`export.json` lists under `isolation` what was cut for each run. With the requirement set, `lock
 add` and `--run-version-cmd` are refused without isolation only when they have a
 `version_cmd` to run; otherwise they run nothing and there is nothing to refuse.
 Project parsers and mappings are imported into `hk` itself and are not isolated.
