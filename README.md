@@ -414,9 +414,8 @@ It ends with `n=4 exact=4` for each of three repetitions and writes `../export`.
 ## What has and has not run on Linux
 
 The full test suite passed on Linux (Ubuntu, kernel 7.0, Python 3.12.3, a
-machine with no java) with `unshare -rn` allowed: 1024 tests, at commit
-7bde3d5. Over 200 of them run commands behind the
-real `unshare`; the tests of the isolation rules themselves stand in for it.
+machine with no java) with `unshare -rn` allowed: 1024 tests. Over 200 of
+them run commands behind the real `unshare`; the tests of the isolation rules themselves stand in for it.
 
 `tests/test_isolation_linux.py` runs `hk` from `lock add` to `export` on a small
 project, and is skipped where the network cannot be cut. There:
@@ -432,7 +431,8 @@ project, and is skipped where the network cannot be cut. There:
 - a command saw itself as uid 0, and what it wrote belonged to the user who ran
   `hk`. A tool that refuses to run as root would refuse here.
 
-Run earlier, on Ubuntu with systemd 255, at commit c813267, `measure_linux.py`
+Run earlier, on Ubuntu with systemd 255, before this repository's first commit,
+`measure_linux.py`
 called directly: a parent holding 60 MB with a child holding 300 MB read
 390,729,728 bytes, `publishable`, method `cgroup-v2`; an exit status of 7
 passed through; a 2 s limit on a 30 s sleep killed it, with no peak, not
