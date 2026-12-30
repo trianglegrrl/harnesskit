@@ -1,6 +1,6 @@
 # harnesskit: specification
 
-Version 0.1. This describes what the code does. Where `SPEC-QUESTIONS.md`
+Version 0.2. This describes what the code does. Where `SPEC-QUESTIONS.md`
 records a ruling or a choice, this states the rule and names the entry, as
 (Q: heading).
 
@@ -29,7 +29,7 @@ disagree. There is no published package; a project installs a pinned commit.
 | F6 | Truth labels came from a tool with the same bug as the tool under test. | The kind of a truth fixes what it may be reported as (section 9) |
 | F8 | A change moved calls and nobody listed them. | `hk calls diff` (section 12) |
 
-F7, F9 and F10 of the design are not addressed in 0.1 (see "Not in 0.1").
+F7, F9 and F10 of the design are not addressed in 0.2 (see "Not in 0.2").
 
 ## 1. Commands and exit codes
 
@@ -1106,7 +1106,7 @@ The limits as `README.md` states them, word for word.
 - It does not turn a tool's own output into truth.
 - It does not make a hostile branch safe to benchmark.
 
-## Not in 0.1
+## Not in 0.2
 
 Designed or mentioned in earlier drafts, and not built:
 

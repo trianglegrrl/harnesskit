@@ -15,7 +15,7 @@ NEW = str(TESTS / "ok" / "calls" / "new.tsv")
 
 # the passing project declares each key that has no effect
 UNUSED = "".join(
-    f"warning: {where}: '{key}' is recorded but has no effect in 0.1\n"
+    f"warning: {where}: '{key}' is recorded but has no effect in 0.2\n"
     for where, key in (
         ("tool betacall", "runtime"),
         ("tool betacall", "ranked_output"),
