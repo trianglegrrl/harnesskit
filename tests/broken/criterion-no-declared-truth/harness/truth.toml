@@ -1,0 +1,8 @@
+[[truth]]
+id = "lab"
+kind = "independent-data"
+labels_made_by = "an assay"
+labels = "data/truth.tsv"
+dataset = "cohort"
+shares = { reference_data = ["ref-1"] }
+cannot_show = "Little."

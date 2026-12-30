@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 
-from harnesskit import stats
+from harnesskit import pairing, stats
 from harnesskit.cells import NOT_COMPARED
-from harnesskit.declare_model import Config, Criterion
+from harnesskit.declare_model import Criterion
 from harnesskit.declare_parse32 import PAIRED
 from harnesskit.score import Cell, Score
 
@@ -21,16 +21,14 @@ _RELATION = {
     "unplaceable": "unplaceable",
     "failed": "failed",
 }
-_PAIR_KINDS = ("pair-consistency", "self-consistency")
-_FIGURES = ("wall_s", "cpu_s", "peak_mb")
+# a conflict takes two placed calls; the other counts are of the unplaced
+_NEEDS_BOTH_PLACED = ("conflicts", "pair-conflicts")
+NONE_BY_BOTH = "no unit was placed by both"
+_FIGURES = pairing.FIGURES
 
 
 def _yields(measure: str, cell: Cell) -> bool:
-    if measure == "pair-conflicts":
-        return cell.kind in _PAIR_KINDS
-    if measure in ("conflicts", "exact"):
-        return cell.kind not in _PAIR_KINDS
-    return True
+    return pairing.yields(measure, cell.kind)
 
 
 def _matched(score: Score, measure: str, a: str, b: str) -> Iterator[tuple]:
@@ -58,6 +56,10 @@ def _no_worse(rule: Criterion, measure: str, a: float, b: float) -> bool:
 def _counted(rule: Criterion, measure: str, one: Cell, two: Cell) -> dict:
     if one.units.keys() != two.units.keys():
         return {"met": None, "reason": "the two cover different samples or pairs"}
+    shown = _placement(one, two)
+    if measure in _NEEDS_BOTH_PLACED and not shown["both_placed"]:
+        # nothing placed is never a conflict: neither side can win or lose
+        return shown | {"n": len(one.units), "met": None, "reason": NONE_BY_BOTH}
     wanted = _RELATION[measure]
     pairs = [
         (one.units[k].relation == wanted, two.units[k].relation == wanted)
@@ -68,6 +70,7 @@ def _counted(rule: Criterion, measure: str, one: Cell, two: Cell) -> dict:
     b_only = sum(y and not x for x, y in pairs)
     met = _no_worse(rule, measure, a, b)
     found = {"a_value": a, "b_value": b, "a_only": a_only, "b_only": b_only}
+    found |= shown
     if rule.test:
         found["p"] = stats.mcnemar_exact(a_only, b_only)
         if rule.rule == "not-worse" and not met:
@@ -84,6 +87,12 @@ def _placed(cell: Cell) -> set[str]:
     return {k for k, u in cell.units.items() if u.relation not in NOT_COMPARED}
 
 
+def _placement(one: Cell, two: Cell) -> dict:
+    """How many units each side placed, and how many both did."""
+    a, b = _placed(one), _placed(two)
+    return {"a_placed": len(a), "b_placed": len(b), "both_placed": len(a & b)}
+
+
 def _detail(rule: Criterion, one: Cell, two: Cell) -> dict:
     """Both means over the units both sides placed, so that declining the hard
     ones does not count as detail; how many only one placed is reported."""
@@ -93,7 +102,7 @@ def _detail(rule: Criterion, one: Cell, two: Cell) -> dict:
     both = sorted(a & b)
     found = {"n": len(both), "a_only_placed": len(a - b), "b_only_placed": len(b - a)}
     if not both:
-        return found | {"met": None, "reason": "no unit was placed by both"}
+        return found | {"met": None, "reason": NONE_BY_BOTH}
     means = [sum(c.units[k].depth for k in both) / len(both) for c in (one, two)]
     met = _no_worse(rule, "detail", *means)
     return found | {"a_value": means[0], "b_value": means[1], "met": met}
@@ -126,31 +135,19 @@ def _compare(
             yield about | where | _detail(rule, one, two)
 
 
-def _subject_for(score: Score, other: Config) -> Config | None:
-    """The subject's primary on the same dataset: same input, else same tree,
-    else the only one there is."""
-    subject = score.context.loaded.bench.subject.id
-    dataset = score.context.dataset(other)
-    found = [
-        c
-        for c in score.context.configs
-        if c.tool == subject and c.primary and score.context.dataset(c) == dataset
-    ]
-    for key in ("input", "tree"):
-        if narrowed := [c for c in found if getattr(c, key) == getattr(other, key)]:
-            found = narrowed
-    return found[0] if len(found) == 1 else None
-
-
 def _sides(score: Score, rule: Criterion) -> Iterator[tuple[str | None, str]]:
-    if rule.compare == "config-vs-config":
+    """The pairing `lock add` checked from the declarations, on what was run."""
+    if rule.compare == "config-vs-config":  # names its two sides itself
         yield rule.a, rule.b
         return
-    subject = score.context.loaded.bench.subject.id
-    for other in (*score.context.configs, *score.context.unreadable):
-        if other.primary and other.tool != subject:
-            own = _subject_for(score, other)
-            yield own.id if own else None, other.id
+    context = score.context
+    yield from pairing.sides(
+        rule,
+        context.loaded.bench.subject.id,
+        context.configs,
+        (*context.configs, *context.unreadable),
+        context.dataset,
+    )
 
 
 def _verdict(rule: Criterion, comparisons: list[dict]) -> str:
@@ -193,7 +190,7 @@ def _judge(score: Score, figures: Mapping, rule: Criterion) -> list[dict]:
             comparisons.append({"a": a, "b": b, "met": None, "reason": reason})
             continue
         if a is None:
-            reason = "no single primary of the subject to compare with"
+            reason = pairing.NO_PRIMARY
             comparisons.append({"b": b, "met": None, "reason": reason})
             continue
         comparisons += _compare(score, figures, rule, rule.measure, a, b)
@@ -210,6 +207,15 @@ def _beside(rule: Criterion, comparison: dict) -> dict:
     return comparison | {"margin": rule.margin, "margin_relative_to": comparison["b"]}
 
 
+def _by_competitor(rule: Criterion, comparisons: list[dict]) -> list[dict]:
+    """The verdict against each `b` alone, so that one that cannot be evaluated
+    does not hide what was found against the others."""
+    groups: dict[str, list[dict]] = {}
+    for comparison in comparisons:
+        groups.setdefault(comparison["b"], []).append(comparison)
+    return [{"b": b, "verdict": _verdict(rule, found)} for b, found in groups.items()]
+
+
 def evaluate(score: Score, figures: Mapping[str, dict]) -> list[dict]:
     """One entry per declared criterion, with the verdict and its numbers."""
     found = []
@@ -222,6 +228,7 @@ def evaluate(score: Score, figures: Mapping[str, dict]) -> list[dict]:
                 "compare": rule.compare,
                 "rule": rule.rule,
                 "verdict": _verdict(rule, comparisons),
+                "by_competitor": _by_competitor(rule, comparisons),
                 "comparisons": comparisons,
             }
         )

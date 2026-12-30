@@ -98,7 +98,12 @@ class Score:
     context: Context
     cells: tuple[Cell, ...]
     disagreement: Mapping[str, int]
-    canaried: frozenset[tuple[str, str]] = frozenset()  # (truth, tree)
+    shuffles: tuple[dict, ...] = ()  # what each shuffle canary showed
+
+    @property
+    def canaried(self) -> frozenset[tuple[str, str]]:
+        """The (truth, tree) pairs whose shuffle canary was tried."""
+        return frozenset((s["truth"], s["tree"]) for s in self.shuffles)
 
     def changes(self) -> Iterator[dict]:
         """How many calls change relation between two scoring trees."""
@@ -127,6 +132,7 @@ class Score:
             "relation_changes": list(self.changes()),
             "disagreement": dict(self.disagreement),
             "cannot_read": [c.id for c in context.unreadable],
+            "shuffle_check": [dict(s) for s in self.shuffles],
             "truths": [
                 {
                     "id": t.truth.id,
@@ -259,9 +265,10 @@ def _cells(context: Context, truth, placed: cells.Placed) -> Iterator[Cell]:
         )
 
 
-def _shuffle_canary(context: Context, truth, placed, floor: float) -> bool:
-    """Whether there was anything to try it on. A self-consistency truth is
-    about a reduced configuration, which is often not a primary one."""
+def _shuffle_canary(context: Context, truth, placed, floor: float) -> dict | None:
+    """What the shuffle showed, or None when there was nothing to try it on. A
+    self-consistency truth is about a reduced configuration, which is often not
+    a primary one."""
     units = []
     every = truth.truth.kind == "self-consistency"
     for config, repetition, first, second, _ in _sides(context, truth):
@@ -275,10 +282,11 @@ def _shuffle_canary(context: Context, truth, placed, floor: float) -> bool:
             pairs = cells.shuffled_pairs(truth.pairs, calls.get)
             units.append(cells.between(placed, first, second, pairs))
     what = "labels" if truth.labels else "pair partners"
-    if units:
-        where = f"{what} of {truth.truth.id} on {placed.tree}"
-        canary.shuffled(where, units, floor)
-    return bool(units)
+    if not units:
+        return None
+    where = f"{what} of {truth.truth.id} on {placed.tree}"
+    about = {"truth": truth.truth.id, "tree": placed.tree, "shuffled": what}
+    return about | canary.shuffled(where, units, floor)
 
 
 def _truncation_canaries(root: Path, context: Context) -> None:
@@ -292,22 +300,23 @@ def _truncation_canaries(root: Path, context: Context) -> None:
         canary.truncated_output(root, tool.parser, run, tuple(run.rows))
 
 
-def _cells_of_all(root: Path, context: Context) -> tuple[tuple[Cell, ...], frozenset]:
-    """Every cell, and the (truth, tree) pairs whose canary was tried."""
+def _cells_of_all(root: Path, context: Context) -> tuple[tuple[Cell, ...], tuple]:
+    """Every cell, and what the shuffle showed for each truth and tree it was
+    tried on."""
     trees = {t.id: t for t in context.loaded.bench.trees}
     floor = context.analysis.canary_conflict_floor
     if context.truths and floor is None:
         raise ScoreError("the analysis declares no canary_conflict_floor")
-    found, canaried = [], set()
+    found, shuffles = [], []
     with declare.importing_from(root):
         _truncation_canaries(root, context)
         for name in context.analysis.scoring_trees:
             placed = cells.place(root, trees[name])
             for truth in context.truths:
-                if _shuffle_canary(context, truth, placed, floor):
-                    canaried.add((truth.truth.id, placed.tree))
+                if shown := _shuffle_canary(context, truth, placed, floor):
+                    shuffles.append(shown)
                 found += _cells(context, truth, placed)
-    return tuple(found), frozenset(canaried)
+    return tuple(found), tuple(shuffles)
 
 
 def checked(root: Path, analysis: str, folder: Path) -> Context:
@@ -338,8 +347,8 @@ def scored(root: Path, context: Context) -> Score:
         disagreement = _disagreement(context)
         with holding(root, context):
             _import_code(root.resolve(), context)
-            found, canaried = _cells_of_all(root.resolve(), context)
-        return Score(context, found, disagreement, canaried)
+            found, shuffles = _cells_of_all(root.resolve(), context)
+        return Score(context, found, disagreement, shuffles)
     except _ERRORS as error:
         raise ScoreError(str(error)) from None
 
@@ -352,6 +361,13 @@ def score(root: Path, analysis: str, folder: Path) -> Score:
 def lines(report: dict) -> Iterator[str]:
     for config in report["cannot_read"]:
         yield f"{config}: the tool cannot read its input; not scored"
+    for shown in report["shuffle_check"]:
+        yield (
+            f"shuffled {shown['shuffled']} of {shown['truth']} on {shown['tree']}: "
+            f"conflict share {shown['conflict_share']:.2f} "
+            f"({shown['conflicts']} of {shown['compared']} compared; "
+            f"floor {shown['floor']})"
+        )
     for row in report["rows"]:
         counts = " ".join(f"{k}={v}" for k, v in row["counts"].items() if v)
         detail = "-" if row["detail"] is None else f"{row['detail']:.2f}"

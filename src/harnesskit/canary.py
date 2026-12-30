@@ -74,13 +74,21 @@ def _removed(
         )
 
 
-def shuffled(what: str, units: list[Mapping[str, cells.Unit]], floor: float) -> None:
-    """Shuffled labels or partners must be seen to conflict."""
+def shuffled(what: str, units: list[Mapping[str, cells.Unit]], floor: float) -> dict:
+    """Shuffled labels or partners must be seen to conflict. Returns what was
+    seen: the conflicts among the units that could be compared."""
     relations = [u.relation for found in units for u in found.values()]
     compared = [r for r in relations if r not in cells.NOT_COMPARED]
-    share = compared.count("conflict") / len(compared) if compared else 0.0
+    conflicts = compared.count("conflict")
+    share = conflicts / len(compared) if compared else 0.0
     if share <= floor:
         raise CanaryError(
             f"shuffled {what}: conflict share {share:.2f} is not above the "
             f"declared floor {floor}"
         )
+    return {
+        "conflict_share": share,
+        "conflicts": conflicts,
+        "compared": len(compared),
+        "floor": floor,
+    }

@@ -23,7 +23,7 @@ from harnesskit import (
     install,
 )
 from harnesskit import methodlog
-from harnesskit import lockcompare, protocol, repocode, truthsets
+from harnesskit import lockcompare, pairing, protocol, repocode, truthsets
 from harnesskit import measure
 from harnesskit.cleantree import LOCK_DIR
 from harnesskit.declare_model import Analysis, Bench
@@ -215,18 +215,59 @@ def scoring_warnings(path: Path) -> list[str]:
     ]
 
 
+def _unevaluable(bench: Bench, analysis: Analysis, named: tuple) -> list:
+    used = [(found.truth, found.dataset) for found in named]
+    return pairing.unevaluable(bench, analysis, used, "named in the method log ")
+
+
+def criterion_warnings(root: Path, name: str) -> list[str]:
+    """Comparisons of a locked analysis that could never be made, where others
+    of the same criterion can: the lock is written, and the export will say
+    "cannot be evaluated" for the criterion as a whole."""
+    root = root.resolve()
+    analysis_id, _ = _split(name)
+    loaded = declare.load(root)
+    analysis = next(a for a in loaded.bench.analyses if a.id == analysis_id)
+    named = ()
+    if analysis.scoring_trees:
+        entries = list(methodlog.entry_numbers(methodlog.read_log(root), analysis.id))
+        named = truthsets.named_by_log(
+            root, analysis.id, loaded.bench, loaded.truths, entries
+        )
+    return [
+        f"{line}: the criterion as a whole can never be met; the export gives "
+        "the verdict against each other tool"
+        for line in _unevaluable(loaded.bench, analysis, named)
+        if not line.whole
+    ]
+
+
 def _check_scorable(
-    root: Path, bench: Bench, analysis: Analysis, truths: tuple, log: str
+    root: Path,
+    bench: Bench,
+    analysis: Analysis,
+    truths: tuple,
+    log: str,
+    successor: bool,
 ) -> None:
     """What scoring would refuse in the declaration is refused here: after the
     scored run, its repair changes the protocol and the run is done again."""
-    if not analysis.scoring_trees:
+    named = ()
+    if analysis.scoring_trees:
+        entries = list(methodlog.entry_numbers(log, analysis.id))
+        named = truthsets.named_by_log(root, analysis.id, bench, truths, entries)
+        if not named:
+            raise LockError(f"no truth is named in the method log for {analysis.id}")
+        if analysis.canary_conflict_floor is None:
+            raise LockError("the analysis declares no canary_conflict_floor")
+    if successor:  # the protocol is the one already locked: nothing to repair
         return
-    entries = list(methodlog.entry_numbers(log, analysis.id))
-    if not truthsets.named_by_log(root, analysis.id, bench, truths, entries):
-        raise LockError(f"no truth is named in the method log for {analysis.id}")
-    if analysis.canary_conflict_floor is None:
-        raise LockError("the analysis declares no canary_conflict_floor")
+    never = [line for line in _unevaluable(bench, analysis, named) if line.whole]
+    if never:
+        raise LockError(
+            f"{never[0]}: no comparison of this criterion could ever be met "
+            f"({len(never)} such line(s)); declare what is missing or remove it"
+        )
 
 
 def _build(
@@ -252,7 +293,7 @@ def _build(
     code = repocode.subject_code(root, bench, parts.files)
     state = protocol.subject_state(root, subject, code)
     gitrepo.require_committed(root, [*sorted(parts.files), methodlog.LOG_PATH])
-    _check_scorable(root, bench, analysis, loaded.truths, log)
+    _check_scorable(root, bench, analysis, loaded.truths, log, bool(previous))
     imports = _import_code(root, bench, analysis, parts, code)
     if subject.version_cmd and not install.version_uses(subject):
         # Only now: the command is committed and the artefact is the declared one.
