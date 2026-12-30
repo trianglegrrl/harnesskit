@@ -3,7 +3,9 @@ name: CI
 # Linux on every pull request and push to main. macOS is tested on a
 # developer's machine before a pull request is approved, and here only for a
 # release: on a version tag, and when the workflow is started by hand on the
-# commit about to be tagged.
+# commit about to be tagged. Those jobs run on the owner's own Mac. If its runner
+# is off they wait, and GitHub cancels them after 24 hours: ask the owner to
+# start it.
 on:
   pull_request:
   push:
@@ -57,18 +59,25 @@ jobs:
       - run: python -m pytest -q -rs -p no:cacheprovider --durations=10
 
   macos-release:
-    name: Test macos-latest Python ${{ matrix.python }}
+    name: Test macOS Python ${{ matrix.python }}
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
-    runs-on: macos-latest
+    # The owner's own Mac, under a user of its own. No setup-python here: on a
+    # self-hosted Mac it installs Python with sudo, outside the runner's folder.
+    # uv needs no sudo and stays in the runner user's home.
+    runs-on: [self-hosted, macOS, ARM64, popgen-mac]
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         python: ["3.11", "3.12", "3.13"]
+    env:
+      UV_PYTHON_PREFERENCE: only-managed
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      # pinned by commit: this job runs on a machine that is kept, not thrown away
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: ${{ matrix.python }}
-      - run: python -m pip install pytest==9.2.0
-      - run: python -m pytest -q -rs -p no:cacheprovider --durations=10
+          enable-cache: false
+      - run: uv venv --python ${{ matrix.python }} .venv
+      - run: uv pip install --python .venv/bin/python pytest==9.2.0
+      - run: .venv/bin/python -m pytest -q -rs -p no:cacheprovider --durations=10
