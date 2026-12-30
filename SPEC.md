@@ -786,7 +786,11 @@ A criterion is judged on every truth that yields its measure
 others; the rest from any), per truth, tree and repetition. Fewer repetitions
 of `b` are used again in turn. `subject-vs-each` compares the primary of each
 variant of the subject with each other tool's primary, on the same dataset:
-the same input, else the same tree, else the only one. `exact` and `detail` are better higher, the rest
+the same input, else the same tree, else the only one. A variant with a
+primary anywhere in the analysis is owed that comparison against every such
+rival: where it has no single primary on the rival's dataset, the comparison
+cannot be evaluated and names the variant, so a variant run on fewer datasets
+than the rivals belongs in an analysis of its own. `exact` and `detail` are better higher, the rest
 lower. Times and memory are compared as medians per config, of the runs alone.
 
 `not-worse` requires `a` to be no worse than `b`; with a test, it fails only
@@ -801,12 +805,18 @@ judged together by Holm's method (Holm 1979, Scand. J. Statist. 6:65), which
 the criterion must name: `correction = "holm"`. With m tests, the smallest p
 must be at most alpha / m, the next at most alpha / (m - 1), and so on; from
 the first that is not, none is met. The m tests are the comparisons on the
-criterion's own measure: each `a`, `b`, truth and tree once. Repetitions are
-one test, taken at their largest p, and not better where any repetition was
-not observed better. A comparison that could not be tested still counts in m,
-so that what was declared fixes the size and not what the results allowed.
-Guards are not among them: a guard is `not-worse`. Each such comparison
-reports `family` (m) and `holm_alpha`, the level it was held to. One criterion
+criterion's own measure: each variant, `a`, `b`, truth and tree once.
+Repetitions are one test, taken at their largest p, and not better where any
+repetition was not observed better. Where one repetition could not be tested
+and the others could still pass, the comparison cannot be evaluated
+("another repetition could not be tested"). A comparison that could not be
+made at all (an input a tool cannot read, no single primary, no truth for
+both) counts as one test, whatever truths and trees it would have covered.
+Guards are not among them: a guard is `not-worse`, and may not name the
+criterion's own measure. Each comparison of the family reports `family` (m),
+and `holm_alpha`, the level it was held to, where it was tested. The test is
+two-sided, so one test wrongly says "better" with a chance of at most
+alpha / 2. One criterion
 is one family: tests of different criteria are not corrected for each other.
 
 `not-worse` takes no such correction, because there a smaller alpha is the
@@ -847,7 +857,8 @@ alone, so that one comparison that cannot be evaluated does not hide what was
 found against the others. The terminal shows them when there is more than one.
 
 A `subject-vs-each` criterion also carries `by_variant`: for each variant of
-the subject, its verdict and its own `by_competitor`. The criterion's verdict
+the subject, its verdict and its own `by_competitor`; each of its comparisons
+names its `variant`. The criterion's verdict
 is over all of them, so it is met only where every variant meets it: a variant
 that fails is never hidden behind one that passes. `configurations` gives each
 config's `variant`, and the main tables hold every variant's primary.

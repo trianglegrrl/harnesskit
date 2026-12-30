@@ -27,22 +27,38 @@ def rule(**more):
 BETTER = dict(rule="better", correction="holm")
 
 
-def judged(columns, criterion, variants=None, repetitions=None, unreadable=()):
+def units(relations):
+    return {f"S{k}": Unit(r) for k, r in enumerate(relations)}
+
+
+def judged(
+    columns, criterion, variants=None, repetitions=None, unreadable=(),
+    places=None, later=None,
+):
     """One criterion over configs given as columns of relations, one row per
-    unit. A config named `subject...` is the subject's; `variants` names the
-    variant of a config that has one."""
+    unit; a dict of columns gives one per truth. A config named `subject...`
+    is the subject's; `variants` names the variant of a config that has one;
+    `places` gives a config its (dataset, input); `later` gives the column of
+    a second repetition."""
     variants, repetitions = variants or {}, repetitions or {}
+    places, later = places or {}, later or {}
     cells = tuple(
-        Cell(name, name, "lab", "independent-data", "pt", repetition,
-             {f"S{k}": Unit(r) for k, r in enumerate(relations)})
-        for name, relations in columns.items()
+        Cell(name, name, truth, "independent-data", "pt", repetition, units(column))
+        for name, given in columns.items()
+        for truth, column in (given if isinstance(given, dict) else {"lab": given}).items()
         for repetition in range(1, repetitions.get(name, 1) + 1)
     )
+    cells += tuple(
+        Cell(name, name, "lab", "independent-data", "pt", 2, units(column))
+        for name, column in later.items()
+    )
+    where = {name: places.get(name, ("cohort", "in")) for name in columns}
     configs = tuple(
         SimpleNamespace(
             id=name,
             tool="subject" if name.startswith("subject") else name,
-            primary=True, input="in", tree="pt", variant=variants.get(name, ""),
+            primary=True, input=where[name][1], tree="pt",
+            variant=variants.get(name, ""),
         )
         for name in columns
     )
@@ -53,7 +69,7 @@ def judged(columns, criterion, variants=None, repetitions=None, unreadable=()):
         configs=tuple(c for c in configs if c.id not in unreadable),
         unreadable=apart,
         loaded=SimpleNamespace(bench=SimpleNamespace(subject=SimpleNamespace(id="subject"))),
-        dataset=lambda config: "cohort",
+        dataset=lambda config: where[config.id][0],
     )
     (found,) = criteria.evaluate(SimpleNamespace(context=context, cells=cells), {})
     return found
@@ -279,7 +295,7 @@ def test_a_guard_is_no_test_of_the_family():
 
 
 def test_broken_a_comparison_that_cannot_be_made_still_counts_in_the_family():
-    """The family is fixed by what was declared, not by what could be tested."""
+    """It counts as one test, so leaving it out cannot make the others easier."""
     columns = {
         "subject-h": column(0),
         "subject-b": ["unplaceable"] * 12,
@@ -349,3 +365,193 @@ def test_broken_an_unreadable_variant_still_counts_in_the_family():
     first = found["comparisons"][0]
     assert (first["family"], first["holm_alpha"], first["met"]) == (2, 0.025, False)
     assert found["verdict"] == "not met"
+
+
+# a variant is owed a comparison with every rival
+
+PLAIN = rule(test="", alpha=None)
+NO_B = "no single primary of the subject's variant bayesian to compare with"
+ON_E = ("thinned", "in-e")
+
+
+def verdicts(found):
+    return [(v["variant"], v["verdict"]) for v in found["by_variant"]]
+
+
+def test_broken_a_variant_run_only_on_another_dataset_is_not_left_out():
+    columns = {"subject-h": column(0), "subject-b": column(12), "r1": column(2)}
+    found = judged(columns, PLAIN, TWO, places={"subject-b": ON_E})
+    assert found["verdict"] == "cannot be evaluated"
+    assert verdicts(found) == [("heuristic", "met"), ("bayesian", "cannot be evaluated")]
+    missing = found["comparisons"][1]
+    assert (missing["variant"], missing["b"], missing["reason"]) == ("bayesian", "r1", NO_B)
+    assert "a" not in missing
+
+
+def test_broken_a_variant_missing_on_one_of_two_datasets_is_named_there():
+    columns = {
+        "subject-h": column(0), "subject-h-e": column(0), "subject-b": column(0),
+        "r1": column(2), "r2": column(2),
+    }
+    variants = TWO | {"subject-h-e": "heuristic"}
+    found = judged(
+        columns, PLAIN, variants, places={"subject-h-e": ON_E, "r2": ON_E}
+    )
+    assert found["verdict"] == "cannot be evaluated"
+    heuristic, bayesian = found["by_variant"]
+    assert heuristic["verdict"] == "met"
+    assert bayesian["by_competitor"] == [
+        {"b": "r1", "verdict": "met"}, {"b": "r2", "verdict": "cannot be evaluated"},
+    ]
+
+
+def test_broken_a_variant_with_two_primaries_that_fit_no_better_is_its_own_gap():
+    columns = {
+        "subject-h": column(0), "subject-b": column(0), "subject-b2": column(0),
+        "r1": column(2),
+    }
+    variants = TWO | {"subject-b2": "bayesian"}
+    places = {"subject-b": ("cohort", "x"), "subject-b2": ("cohort", "y")}
+    found = judged(columns, PLAIN, variants, places=places)
+    assert verdicts(found) == [("heuristic", "met"), ("bayesian", "cannot be evaluated")]
+
+
+def test_the_primary_on_the_rivals_input_is_the_one_compared():
+    columns = {
+        "subject-h": column(0), "subject-b": column(12), "subject-b2": column(0),
+        "r1": column(2),
+    }
+    variants = TWO | {"subject-b2": "bayesian"}
+    found = judged(columns, PLAIN, variants, places={"subject-b": ("cohort", "x")})
+    assert [(c["a"], c["b"]) for c in found["comparisons"]] == [
+        ("subject-h", "r1"), ("subject-b2", "r1"),
+    ]
+    assert found["verdict"] == "met"
+
+
+def test_two_variants_with_no_primary_are_two_tests_of_the_family():
+    columns = {
+        "subject-h": column(0), "subject-b": column(0), "subject-c": column(0),
+        "r1": column(10),
+    }
+    variants = TWO | {"subject-c": "third"}
+    places = {"subject-b": ON_E, "subject-c": ON_E}
+    found = judged(columns, rule(**BETTER), variants, places=places)
+    assert [c["family"] for c in found["comparisons"]] == [3, 3, 3]
+
+
+def test_a_subject_with_no_primary_at_all_reads_as_before():
+    found = judged({"subject": column(0), "r1": column(2)}, PLAIN, places={"subject": ON_E})
+    (comparison,) = found["comparisons"]
+    assert comparison["reason"] == "no single primary of the subject to compare with"
+    assert verdicts(found) == [("", "cannot be evaluated")]
+
+
+# more of the better rule
+
+
+def test_better_on_a_measure_where_more_is_better():
+    exact = rule(measure="exact", **BETTER)
+    won = judged({"subject": column(0), "r1": column(6)}, exact)
+    assert won["verdict"] == "met (largest p = 0.0312, n = 12; Holm over 1)"
+    lost = judged({"subject": column(10), "r1": column(0)}, exact)
+    assert lost["verdict"] == "not met"
+
+
+def test_repetitions_are_taken_at_their_largest_p():
+    found = judged(
+        {"subject": column(0), "r1": column(10)}, rule(**BETTER),
+        later={"subject": column(0), "r1": column(6)},
+    )
+    assert [c["p"] for c in found["comparisons"]] == [0.001953125, 0.03125]
+    assert found["verdict"] == "met (largest p = 0.0312, n = 12; Holm over 1)"
+    weaker = judged(
+        {"subject": column(0), "r1": column(10)}, rule(**BETTER),
+        later={"subject": column(0), "r1": column(5)},
+    )
+    assert weaker["verdict"] == "not met"
+
+
+def test_broken_one_repetition_that_is_worse_is_not_better():
+    found = judged(
+        {"subject": column(0), "r1": column(10)}, rule(**BETTER),
+        later={"subject": column(10), "r1": column(0)},
+    )
+    assert found["verdict"] == "not met"
+
+
+def test_each_truth_is_a_test_of_the_family():
+    two = {"lab": column(0), "field": column(0)}
+    rival = {"lab": column(6), "field": column(6)}
+    found = judged({"subject": two, "r1": rival}, rule(**BETTER))
+    assert [c["family"] for c in found["comparisons"]] == [2, 2]
+    assert found["verdict"] == "not met"  # 0.0312 each, held to 0.025
+
+
+def test_the_order_of_declaration_does_not_decide_which_is_tested_first():
+    """Holm takes the smallest p first: the weaker result is listed first."""
+    columns = {"subject-b": column(4), "subject-h": column(0), "r1": column(10)}
+    found = judged(columns, rule(**BETTER), TWO)
+    assert [(c["a"], c["holm_alpha"], c["met"]) for c in found["comparisons"]] == [
+        ("subject-b", 0.05, True), ("subject-h", 0.025, True),
+    ]
+
+
+def test_broken_a_repetition_that_could_not_be_tested_leaves_it_open():
+    found = judged(
+        {"subject": column(0), "r1": column(12)}, rule(**BETTER),
+        later={"subject": ["unplaceable"] * 12, "r1": column(12)},
+    )
+    first, second = found["comparisons"]
+    assert (first["met"], first["reason"]) == (
+        None, "another repetition could not be tested",
+    )
+    assert second["met"] is None
+    assert found["verdict"] == "cannot be evaluated"
+
+
+def test_broken_a_repetition_that_lost_is_not_excused_by_one_untested():
+    found = judged(
+        {"subject": column(12), "r1": column(0)}, rule(**BETTER),
+        later={"subject": ["unplaceable"] * 12, "r1": column(0)},
+    )
+    assert found["comparisons"][0]["met"] is False
+    assert found["verdict"] == "not met"
+
+
+def test_broken_a_better_rule_takes_no_guard_on_its_own_measure(tmp_path):
+    lines = (
+        'rule = "better"\ntest = "mcnemar-exact"\nalpha = 0.05\n'
+        'correction = "holm"\nguard = ["conflicts"]\n'
+    )
+    found = declare.check(with_rule(tmp_path, HEAD + lines))
+    assert found == [
+        "analysis accuracy: criterion #1: 'guard' may not name the criterion's "
+        "own measure where the rule is 'better'"
+    ]
+    kept = 'rule = "not-worse"\ntest = "mcnemar-exact"\nalpha = 0.05\nguard = ["conflicts"]\n'
+    assert declare.check(with_rule(tmp_path / "again", HEAD + kept)) == []
+
+
+def test_broken_bench_check_names_the_variant_that_has_no_primary_to_compare(
+    tmp_path, capsys
+):
+    """`subject-2threads` becomes a variant that runs on its own dataset."""
+    other = (
+        '\n[[dataset]]\nid = "cohort-2"\npublic = true\n'
+        'manifest = "data/cohort.sha256"\nsamples = "data/cohort.samples"\n'
+        '\n[[input]]\nid = "cohort-2-raw"\ndataset = "cohort-2"\ntools = ["subject"]\n'
+        'format = "txt"\nmade_by = "as published"\nmanifest = "data/cohort.sha256"\n'
+    )
+    moved = 'input = "cohort-2-raw"\ntree = "pt"\n' + AS_VARIANT
+    root = edited(
+        scoring_project(tmp_path),
+        lambda text: text.replace('input = "cohort-raw"\ntree = "pt"\n' + SECOND, moved)
+        + other,
+    )
+    assert cli.main(["bench", "check", "--root", str(root)]) == 0
+    out = capsys.readouterr().out
+    assert (
+        "criterion 1 (conflicts): no single primary of the subject's variant "
+        "threaded to compare with other"
+    ) in out

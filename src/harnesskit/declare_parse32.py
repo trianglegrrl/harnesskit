@@ -58,6 +58,12 @@ def criterion(table: Table) -> model.Criterion:
         if name not in MEASURES:
             table.problem(f"'guard' names unknown measure '{name}'")
     rules = _rule(table)
+    if rules["rule"] == "better" and measure and measure in guard:
+        # better already means not worse, and its tests are counted by measure
+        table.problem(
+            "'guard' may not name the criterion's own measure where the rule "
+            "is 'better'"
+        )
     if rules["test"] and measure and measure not in PAIRED:
         table.problem(f"'test' needs a measure counted per sample, not {measure}")
     return model.Criterion(

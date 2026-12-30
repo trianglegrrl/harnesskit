@@ -74,7 +74,9 @@ def _counted(rule: Criterion, measure: str, one: Cell, two: Cell) -> dict:
     if rule.rule == "better":  # judged with the criterion's other tests: _holm
         found["p"] = stats.mcnemar_exact(a_only, b_only)
         found["observed_better"] = a > b if measure in _HIGHER else a < b
-        return found | {"n": len(pairs), "met": False}
+        # open until its other repetitions are in; lost if it could never pass
+        could = found["observed_better"] and found["p"] <= rule.alpha
+        return found | {"n": len(pairs), "met": None if could else False}
     if rule.test:
         found["p"] = stats.mcnemar_exact(a_only, b_only)
         if rule.rule == "not-worse" and not met:
@@ -139,10 +141,12 @@ def _compare(
             yield about | where | _detail(rule, one, two)
 
 
-def _sides(score: Score, rule: Criterion) -> Iterator[tuple[str | None, str]]:
+def _sides(
+    score: Score, rule: Criterion
+) -> Iterator[tuple[str | None, str | None, str]]:
     """The pairing `lock add` checked from the declarations, on what was run."""
     if rule.compare == "config-vs-config":  # names its two sides itself
-        yield rule.a, rule.b
+        yield None, rule.a, rule.b
         return
     context = score.context
     # a config that could not read its input is still a side: left out, a
@@ -192,42 +196,52 @@ def _worse_guards(rule: Criterion, comparisons: list[dict]) -> str:
 def _judge(score: Score, figures: Mapping, rule: Criterion) -> list[dict]:
     comparisons = []
     apart = {c.id for c in score.context.unreadable}
-    for a, b in _sides(score, rule):
+    for variant, a, b in _sides(score, rule):
+        of = {} if variant is None else {"variant": variant}
         if a in apart or b in apart:
             reason = "the tool cannot read this input"
-            comparisons.append({"a": a, "b": b, "met": None, "reason": reason})
+            comparisons.append(of | {"a": a, "b": b, "met": None, "reason": reason})
             continue
         if a is None:
-            reason = pairing.NO_PRIMARY
-            comparisons.append({"b": b, "met": None, "reason": reason})
+            reason = pairing.no_primary(variant)
+            comparisons.append(of | {"b": b, "met": None, "reason": reason})
             continue
-        comparisons += _compare(score, figures, rule, rule.measure, a, b)
+        found = list(_compare(score, figures, rule, rule.measure, a, b))
         for name in rule.guard:  # a guard must also be not worse
             plain = {"measure": name, "rule": "not-worse", "correction": ""}
             guard = Criterion(**vars(rule) | plain)
-            comparisons += _compare(score, figures, guard, name, a, b)
+            found += _compare(score, figures, guard, name, a, b)
+        comparisons += [of | c for c in found]
     return comparisons
+
+
+UNTESTED = "another repetition could not be tested"
 
 
 def _holm(rule: Criterion, comparisons: list[dict]) -> list[dict]:
     """Judge the tests of a `better` criterion together (Holm 1979, Scand. J.
     Statist. 6:65). The family is every comparison on the criterion's own
-    measure: each a, b, truth and tree once, whatever the repetitions, and one
-    that could not be tested too, so that what was declared fixes its size.
-    The smallest p must be at most alpha / m, the next alpha / (m - 1), and so
-    on; after the first that is not, none is met."""
+    measure: each variant, a, b, truth and tree once, whatever the
+    repetitions. One that could not be made at all counts as one test,
+    whatever truths and trees it would have covered. The smallest p must be at
+    most alpha / m, the next alpha / (m - 1), and so on; after the first that
+    is not, none is met."""
     own = [c for c in comparisons if c.get("measure", rule.measure) == rule.measure]
     members: dict[tuple, list[dict]] = {}
     for c in own:
-        key = (c.get("a"), c["b"], c.get("truth"), c.get("tree"))
+        key = (c.get("variant"), c.get("a"), c["b"], c.get("truth"), c.get("tree"))
         members.setdefault(key, []).append(c)
     tested = []
+    judged: dict[int, dict] = {id(c): {"family": len(members)} for c in own}
     for found in members.values():
         if all("p" in c for c in found):
             # a repetition not observed better cannot show better at any alpha
             shown = all(c["observed_better"] for c in found)
             tested.append((max(c["p"] for c in found) if shown else 1.0, found))
-    judged: dict[int, dict] = {id(c): {"family": len(members)} for c in own}
+            continue
+        for c in found:  # a repetition that could pass waits on the untested
+            if "p" in c and c["met"] is None:
+                judged[id(c)] |= {"reason": UNTESTED}
     stopped = False
     for step, (p, found) in enumerate(sorted(tested, key=lambda t: t[0])):
         threshold = rule.alpha / (len(members) - step)
@@ -237,16 +251,12 @@ def _holm(rule: Criterion, comparisons: list[dict]) -> list[dict]:
     return [c | judged.get(id(c), {}) for c in comparisons]
 
 
-def _by_variant(
-    rule: Criterion, comparisons: list[dict], variant_of: Mapping[str, str]
-) -> list[dict]:
+def _by_variant(rule: Criterion, comparisons: list[dict]) -> list[dict]:
     """The verdict for each variant of the subject, with the one against each
-    `b`. A comparison with no single primary of the subject counts against
-    every variant."""
-    variants = dict.fromkeys(variant_of[c["a"]] for c in comparisons if "a" in c)
+    `b`."""
     found = []
-    for variant in variants or [""]:
-        own = [c for c in comparisons if variant_of.get(c.get("a"), variant) == variant]
+    for variant in dict.fromkeys(c["variant"] for c in comparisons):
+        own = [c for c in comparisons if c["variant"] == variant]
         about = {"variant": variant, "verdict": _verdict(rule, own)}
         found.append(about | {"by_competitor": _by_competitor(rule, own)})
     return found
@@ -284,9 +294,6 @@ def evaluate(score: Score, figures: Mapping[str, dict]) -> list[dict]:
             "by_competitor": _by_competitor(rule, comparisons),
         }
         if rule.compare == "subject-vs-each":
-            context = score.context
-            every = (*context.configs, *context.unreadable)
-            variant_of = {c.id: c.variant for c in every}
-            entry["by_variant"] = _by_variant(rule, comparisons, variant_of)
+            entry["by_variant"] = _by_variant(rule, comparisons)
         found.append(entry | {"comparisons": comparisons})
     return found
