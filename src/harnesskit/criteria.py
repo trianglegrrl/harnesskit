@@ -145,12 +145,11 @@ def _sides(score: Score, rule: Criterion) -> Iterator[tuple[str | None, str]]:
         yield rule.a, rule.b
         return
     context = score.context
+    # a config that could not read its input is still a side: left out, a
+    # variant of the subject would vanish behind the ones that ran
+    every = (*context.configs, *context.unreadable)
     yield from pairing.sides(
-        rule,
-        context.loaded.bench.subject.id,
-        context.configs,
-        (*context.configs, *context.unreadable),
-        context.dataset,
+        rule, context.loaded.bench.subject.id, every, every, context.dataset
     )
 
 

@@ -27,7 +27,7 @@ def rule(**more):
 BETTER = dict(rule="better", correction="holm")
 
 
-def judged(columns, criterion, variants=None, repetitions=None):
+def judged(columns, criterion, variants=None, repetitions=None, unreadable=()):
     """One criterion over configs given as columns of relations, one row per
     unit. A config named `subject...` is the subject's; `variants` names the
     variant of a config that has one."""
@@ -46,10 +46,12 @@ def judged(columns, criterion, variants=None, repetitions=None):
         )
         for name in columns
     )
+    apart = tuple(c for c in configs if c.id in unreadable)
+    cells = tuple(c for c in cells if c.config not in unreadable)
     context = SimpleNamespace(
         analysis=SimpleNamespace(criterion=(criterion,)),
-        configs=configs,
-        unreadable=(),
+        configs=tuple(c for c in configs if c.id not in unreadable),
+        unreadable=apart,
         loaded=SimpleNamespace(bench=SimpleNamespace(subject=SimpleNamespace(id="subject"))),
         dataset=lambda config: "cohort",
     )
@@ -322,3 +324,28 @@ def test_the_terminal_names_each_variant():
         "  heuristic: met",
         "  bayesian: not met",
     ]
+
+
+def test_broken_a_variant_that_cannot_read_its_input_is_not_left_out():
+    """It was set apart from the figures; its verdict may not vanish with it."""
+    columns = {"subject-h": column(0), "subject-b": column(0), "r1": column(2)}
+    found = judged(
+        columns, rule(test="", alpha=None), TWO, unreadable=("subject-b",)
+    )
+    assert found["verdict"] == "cannot be evaluated"
+    assert [(v["variant"], v["verdict"]) for v in found["by_variant"]] == [
+        ("heuristic", "met"),
+        ("bayesian", "cannot be evaluated"),
+    ]
+    second = found["comparisons"][1]
+    assert (second["a"], second["reason"]) == (
+        "subject-b", "the tool cannot read this input",
+    )
+
+
+def test_broken_an_unreadable_variant_still_counts_in_the_family():
+    columns = {"subject-h": column(0), "subject-b": column(0), "r1": column(6)}
+    found = judged(columns, rule(**BETTER), TWO, unreadable=("subject-b",))
+    first = found["comparisons"][0]
+    assert (first["family"], first["holm_alpha"], first["met"]) == (2, 0.025, False)
+    assert found["verdict"] == "not met"
