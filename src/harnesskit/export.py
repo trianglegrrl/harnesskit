@@ -21,6 +21,7 @@ from harnesskit import (
     score,
     sincelock,
     stats,
+    templates,
 )
 
 _PENDING = "approval-pending"
@@ -163,10 +164,12 @@ def _changed(root: Path, context: score.Context) -> list[str]:
     since = _run_lock_commit(root, context)
     now = sincelock.names(root, held.record, since, bench)
     found = sorted({*now, *(context.found.meta.get("changed_since_lock") or ())})
-    if found and bench.strict_tree:
+    # code declared to be no part of the subject is named, never refused
+    strict = [n for n in found if not templates.within(n, bench.not_subject_code)]
+    if strict and bench.strict_tree:
         raise ExportError(
             "strict_tree: tracked files changed after the lock and are in neither "
-            f"hash (add them to protocol_files and lock again): {named(found)}"
+            f"hash (add them to protocol_files and lock again): {named(strict)}"
         )
     return found
 
@@ -270,6 +273,7 @@ def _document(
         "lock_commit": context.found.meta["lock_commit"],
         "head": context.found.meta.get("head"),
         "changed_since_lock": changed,
+        "not_subject_code": list(context.loaded.bench.not_subject_code),
         "protocol_hash": held.record["protocol"]["hash"],
         "subject_hash": held.record["subject"]["hash"],
         "artefacts": {

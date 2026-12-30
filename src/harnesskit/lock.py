@@ -205,6 +205,11 @@ def _import_code(
     return found
 
 
+def left_out(path: Path) -> list[str]:
+    """The code files a lock names as left out of both hashes."""
+    return list(_read(path).get("not_subject_code", {}).get("files", []))
+
+
 def scoring_warnings(path: Path) -> list[str]:
     """For each file that scoring imports and the protocol does not freeze."""
     return [
@@ -272,9 +277,9 @@ def _check_scorable(
 
 def _build(
     root: Path, analysis: Analysis, previous: dict | None
-) -> tuple[protocol.Protocol, dict, dict]:
-    """The protocol, the subject record and what scoring imports; refused unless
-    sound and committed."""
+) -> tuple[protocol.Protocol, dict, dict, list[str]]:
+    """The protocol, the subject record, what scoring imports and the code left
+    out of both hashes; refused unless sound and committed."""
     loaded = declare.load(root)
     bench, subject = loaded.bench, loaded.bench.subject
     # The current log, here and in `add`: these are the entries being locked.
@@ -301,7 +306,8 @@ def _build(
         prefix, _ = measure.isolation(bench.require_network_isolation)
         version = protocol.command_version(root, subject, rules, bench.env_pass, prefix)
         state = dataclasses.replace(state, version=version)
-    return parts, protocol.as_record(state), imports
+    left = repocode.left_out(root, bench, parts.files)
+    return parts, protocol.as_record(state), imports, left
 
 
 def _subject_successor(
@@ -335,7 +341,8 @@ def add(root: Path, name: str, subject_only: bool = False) -> Path:
         else:
             sequence = _next_sequence(root, name, analysis, asked)
             entries = _log_entries(root, analysis, sequence)
-        parts, subject, imports = _build(root, declared, previous)
+        parts, subject, imports, left = _build(root, declared, previous)
+        listed = declare.load(root).bench.not_subject_code
     record = {
         "format": 1,
         "analysis": analysis,
@@ -346,6 +353,8 @@ def add(root: Path, name: str, subject_only: bool = False) -> Path:
         "subject": subject,
         "scoring_imports": imports,
     }
+    if listed:  # outside both hashes: the names say what no hash holds
+        record["not_subject_code"] = {"paths": list(listed), "files": left}
     path = root / _rel(analysis, sequence)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "x", encoding="utf-8") as handle:

@@ -156,6 +156,11 @@ def _log_check(args: argparse.Namespace) -> int:
 def _lock_add(args: argparse.Namespace) -> int:
     path = lock.add(args.root, args.analysis, subject_only=args.subject)
     print(f"wrote {path.relative_to(args.root.resolve()).as_posix()}")
+    if left := lock.left_out(path):
+        print(
+            f"in neither hash, by not_subject_code: {len(left)} tracked code "
+            "file(s), named in the lock"
+        )
     never = lock.criterion_warnings(args.root, args.analysis)
     for warning in (*lock.scoring_warnings(path), *never):
         print(f"warning: {warning}")

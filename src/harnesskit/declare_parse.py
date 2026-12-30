@@ -185,8 +185,10 @@ def _config(table: Table) -> model.Config:
     )
 
 
-def _directories(project: Table, key: str, default: list[str]) -> tuple[str, ...]:
-    """A list of directories below the project."""
+def _directories(
+    project: Table, key: str, default: list[str], what: str = "directories"
+) -> tuple[str, ...]:
+    """A list of directories (or paths) below the project."""
     found = project.data.get(key, default)
     good = isinstance(found, list) and all(
         isinstance(d, str) and Path(d).parts and not Path(d).is_absolute()
@@ -194,7 +196,7 @@ def _directories(project: Table, key: str, default: list[str]) -> tuple[str, ...
     )
     if good and not any(".." in Path(d).parts for d in found):
         return tuple(Path(d).as_posix() for d in found)
-    project.problem(f"'{key}' must list directories inside the project")
+    project.problem(f"'{key}' must list {what} inside the project")
     return ()
 
 
@@ -205,6 +207,7 @@ def _project(top: Table) -> dict:
     if project is None:
         return {"remote": ""}
     keys = ("remote", "launchers", "ignore_dirs", "env_pass", "protocol_code")
+    keys += ("not_subject_code",)
     flags = ("require_network_isolation", "scoring_code_frozen", "strict_tree")
     project.only(*keys, *flags)
     remote = project.text("remote", required=False)
@@ -230,6 +233,7 @@ def _project(top: Table) -> dict:
         "scoring_code_frozen": bool(frozen),
         "strict_tree": bool(strict),
         "protocol_code": _directories(project, "protocol_code", ["harness"]),
+        "not_subject_code": _directories(project, "not_subject_code", [], "paths"),
     }
 
 

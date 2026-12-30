@@ -244,6 +244,14 @@ def _files(root: Path, bench: Bench, truths: tuple[Truth, ...]) -> Iterator[str]
             yield f"{where}: {kind} file {path} does not exist"
 
 
+def _left_out(root: Path, bench: Bench) -> Iterator[str]:
+    """A path left out of the subject hash must be there: a misspelt one would
+    leave nothing out."""
+    for path in bench.not_subject_code:
+        if not (root / path).exists():
+            yield f"bench.toml: project: not_subject_code: {path} does not exist"
+
+
 def no_effect(bench: Bench) -> list[str]:
     """A warning for each declared key that 0.1 reads and does nothing with."""
     keys = (
@@ -272,6 +280,7 @@ def cross_check(root: Path, bench: Bench, truths: tuple[Truth, ...]) -> list[str
         *_limits(bench),
         *checks32(bench, truths),
         *_files(root, bench, truths),
+        *_left_out(root, bench),
         *_manifests(root, bench),
         *command_problems(root, bench),
     ]

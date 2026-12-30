@@ -68,6 +68,7 @@ table is a problem, so a misspelt key cannot declare nothing.
 | `ignore_dirs` | directories left out of the search for untracked files (section 5) |
 | `env_pass` | the caller's variables that every child is also given (section 3) |
 | `protocol_code` | directories whose tracked code is the protocol's; default `["harness"]` |
+| `not_subject_code` | files and directories whose tracked code is no part of the subject: in neither hash (section 8) |
 | `require_network_isolation` | refuse to run or export without it |
 | `scoring_code_frozen` | refuse a lock when scoring imports code in the subject hash |
 | `strict_tree` | refuse an export when a file in neither hash changed after the lock |
@@ -527,7 +528,19 @@ The **protocol** hash covers:
 The **subject** hash covers the subject's id, version, `version_cmd`, the hash
 of its artefact, and `repository_code`: every other tracked file of those four
 suffixes anywhere in the repository. So every tracked importable file is in one
-of the two hashes (Q: From the branch review).
+of the two hashes (Q: From the branch review), unless the project lists it:
+
+`[project] not_subject_code` names files and directories, inside the project
+and present, whose tracked code is no part of the subject: a test tree, or the
+whole source tree where the subject is a released package and not the
+checkout. That code is in neither hash, so adding or changing it leaves a lock
+standing. What the protocol holds stays held though listed. The lock names the
+paths and the files left out, as `not_subject_code`, outside both hashes. The
+list is in `bench.toml`, so changing it is a protocol change. Scoring may not
+import a file left out: `lock add`, a scored run, `score` and `export` refuse a
+loaded module of the project that is in neither hash, as before. A changed
+file that is left out is still listed in `changed_since_lock`, and
+`strict_tree` does not refuse it.
 
 The version is the output of `version_cmd` (run at `lock add`, 60 s limit; a
 non-zero exit or no output refuses), or the declared `version` when there is no
@@ -908,6 +921,12 @@ The limits as `README.md` states them, word for word.
   declarations name (parsers, wrappers, `protocol_files`); else the subject's,
   as `repository_code`. A tracked file is hashed wherever it is, `ignore_dirs`
   included. Changing the subject's makes results stale, not the protocol.
+- Code listed in `[project] not_subject_code` is in neither hash: the lock
+  names it and nothing checks it. Use it for code that cannot shape a result,
+  such as tests, or the checkout's own source where the subject is a released
+  package. A parser or mapping that imports such a file is refused; a wrapper
+  that starts one is not seen, like anything else a wrapper starts. A changed
+  file of this kind is listed in `changed_since_lock`.
 - Only those Python files are covered this way. Other code a parser loads or
   runs (a shared library under another name, a data file it executes) is
   covered only if declared, and installed third-party packages are not hashed.
