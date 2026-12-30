@@ -14,6 +14,7 @@ from functools import partial
 from pathlib import Path
 
 from harnesskit import (
+    beside,
     held,
     environment,
     artefacts,
@@ -60,6 +61,8 @@ class Summary:
     ignored: tuple[str, ...] = ()
     # configs of an unscored run that had no no-call limit to be flagged by
     no_limit: tuple[str, ...] = ()
+    # files in no hash beside hashed ones: at the start, and as each appeared
+    beside: dict | None = None
 
     @property
     def failed(self) -> int:
@@ -228,6 +231,7 @@ def _execute(
     prints: dict,
     locked: _Locked | None,
     excepted_places: tuple[Path, ...],
+    watch: beside.Watch,
 ):
     root = state.machine.root
     versions: dict[str, str] = {}
@@ -248,6 +252,7 @@ def _execute(
                 else _version(state.machine, job, locked, state.directory(job))
             )
             state.checker(job, before, state.work(job)[2])()
+        watch.after(name)  # after version_cmd too: it may leave a file
         record = _identity(root, job, locked) | result
         record |= {"order": position, "repetition": number, "started": started}
         record |= {"tool_version": versions[job.config.id]}
@@ -322,6 +327,7 @@ def _record_run(
                 jobs, all(r["network"] == measure.ISOLATED for r in summary.records)
             ),
             "ignored_and_excepted": list(summary.ignored),
+            "unhashed_beside_hashed": summary.beside,
             "stochastic_samples_differing": summary.stochastic,
             "runs": len(summary.records),
             "failed": summary.failed,
@@ -380,18 +386,21 @@ def run(
             if changes:
                 raise RunError(f"the subject differs: {', '.join(changes)}")
         launchers = runplan.launchers(jobs)
+        left = beside.Watch(root, loaded.bench, places)
         results.mkdir(parents=True)
         with tempfile.TemporaryDirectory(prefix="hk-") as scratch:
             watch = partial(_no_strays, root, locked, places) if locked else None
             scratch_dir = Path(scratch).resolve()
             state = State(machine, results, scratch_dir, install_root, record, watch)
             with _holding(root, locked):
-                records, differs = _execute(state, jobs, prints, locked, places)
+                records, differs = _execute(state, jobs, prints, locked, places, left)
     except (lock.LockError, gitrepo.GitError, hashing.HashError, *_EXPECTED) as error:
         raise RunError(str(error)) from None
     no_limit = tuple(j.config.id for j in jobs if j.max_no_call is None)
     preparation = tuple(state.preparation)
-    summary = Summary(results, records, preparation, differs, excepted, no_limit)
+    summary = Summary(
+        results, records, preparation, differs, excepted, no_limit, left.found()
+    )
     environments = runplan.environments(loaded.bench, jobs)
     _record_run(summary, analysis, pilot, locked, launchers, environments, jobs)
     return summary

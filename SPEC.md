@@ -101,9 +101,11 @@ an `id`. A tree's artefact may carry a `url`, which is recorded and never
 fetched.
 
 A tree built into a tool is `artefact = { tool = "<id>", resource = "<id>" }`.
-It needs `adapted_from`, and exactly one of `differences` and
-`differences_unknown`; only a built-in tree may give `differences_unknown`. Any
-other adapted tree needs `differences`.
+Where it derives from a declared tree it gives `adapted_from`, and exactly one
+of `differences` and `differences_unknown`; only a built-in tree may give
+`differences_unknown`. Where it derives from none it gives none of the three,
+and the export lists it with an empty `adapted_from`. Any other adapted tree
+needs `differences`.
 
 An input's `made_by` is `"as published"` or the id of a converter, and then
 `from_input` names an input of the same dataset; a chain that leads back to
@@ -425,9 +427,24 @@ hash, subject hash and lock commit.
 `run.json` holds the analysis, harnesskit, lock, `head`,
 `changed_since_lock`, the preparation and conversion steps with their times,
 the launchers found (path and sha256), the environments, the network state and
-which kinds of command were isolated, the ignored files excepted, the count of
+which kinds of command were isolated, the ignored files excepted, the files
+in no hash beside hashed ones (`unhashed_beside_hashed`, below), the count of
 samples that differ between repetitions of stochastic tools, and the numbers of
 runs, failures and flags.
+
+`unhashed_beside_hashed` names what a tool may have left for itself: a cache
+beside its table, an index beside an input. It lists the entries directly in
+the folder of a hashed file that git does not track and no hash holds, where
+a hashed file is a declared artefact or resource, a manifest of a dataset or
+input, or a file such a manifest lists. `at_start` holds those there when the
+run began; `appeared` holds each that came later, with the run after which it
+was first seen. A directory is named with a slash and not looked into. The
+terminal warns of both and the export carries the record. The run named is
+the one after which the file was first seen: that run's `prepare`, conversion
+or `version_cmd` may have left it. The record itself refuses and flags
+nothing, since `hk` does not know whether the file was read; the other checks
+on such files stand (section 13). Where the project is
+in no git repository the value is null.
 
 The subject's version is the one the lock holds, except where its
 `version_cmd` needs `{install}`. Any other tool's `version_cmd` is run and its
@@ -819,9 +836,24 @@ judges the criteria of `bench.toml`, not this field. A lock names its entries
 by number, so `lock verify`, a scored run, `score` and `export` refuse a log
 with two entries of one number.
 
+### Dropping a truth
+
+An entry may carry one more field:
+
+    **Drops truth:** <truth ids, comma-separated>
+
+It takes away truths that an earlier entry of the same analysis named: from
+the lock that holds this entry on, they are not scored for the analysis. An
+entry no lock holds drops nothing, so a drop needs a new lock (section 8) and
+the runs made again under it. A later entry may name the truth again. `log
+check` requires each id to be one an earlier entry of the analysis named and
+none has dropped since, and not to be in the entry's own `Truth`. The export
+lists each drop that stands as `dropped_truths`, with the entry's number and
+what it says of `After a result`, which `hk` does not check.
+
 ### Explaining a flagged run
 
-A ninth field is optional:
+Another field is optional:
 
     **Explains:** results/003-other-r1, results/006-other-r2
 
@@ -829,7 +861,7 @@ An entry that has it is an explanation. No lock holds it: it is not in the
 protocol hash and its number is not in a lock's entries. So it can be added
 after a run without making the lock or `lock add --subject` refuse, it cannot
 be the new entry a full re-lock needs, and it names no truth. `log check`
-requires `Truth: none` and `Pass mark: none`, and each name to be
+requires `Truth: none`, `Pass mark: none` and no `Drops truth`, and each name to be
 `<results>/<run>`: one directory name (without a comma) and a run's name,
 `<nnn>-<config>-r<k>`. Adding the field to an entry a lock already numbers is a
 difference from that lock.
@@ -907,6 +939,15 @@ The limits as `README.md` states them, word for word.
   and are in neither hash, at the start of the run and at export, and
   `hk bench export` warns of them. `[project] strict_tree = true` refuses the
   export instead, other than for code left out by `not_subject_code`. An untracked or ignored data file is not listed.
+- A tool may leave a file beside one that is hashed, a cache or an index, and
+  read it on the next run, so that a first run and a later one differ in time
+  and memory. `run.json` and the export name such files as
+  `unhashed_beside_hashed`, those present when the run began and those that
+  appeared, and `hk bench run` warns of them. The record itself refuses and flags nothing. Other checks still do: any run
+  refuses an unlisted file inside a directory artefact, and a scored run
+  refuses a file git does not ignore, or one in or below the folder of a
+  protocol file (a manifest, wrapper or parser, say).
+  A file a tool leaves anywhere else is not seen.
 - Launchers are recognised by name and found on PATH. `bench check`
   warns of one this machine lacks; a run that needs it is refused. `run.json` records the
   path and sha256 of each; they are not locked.

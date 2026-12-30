@@ -331,6 +331,15 @@ It ends with `n=4 exact=4` for each of three repetitions and writes `../export`.
   and are in neither hash, at the start of the run and at export, and
   `hk bench export` warns of them. `[project] strict_tree = true` refuses the
   export instead, other than for code left out by `not_subject_code`. An untracked or ignored data file is not listed.
+- A tool may leave a file beside one that is hashed, a cache or an index, and
+  read it on the next run, so that a first run and a later one differ in time
+  and memory. `run.json` and the export name such files as
+  `unhashed_beside_hashed`, those present when the run began and those that
+  appeared, and `hk bench run` warns of them. The record itself refuses and flags nothing. Other checks still do: any run
+  refuses an unlisted file inside a directory artefact, and a scored run
+  refuses a file git does not ignore, or one in or below the folder of a
+  protocol file (a manifest, wrapper or parser, say).
+  A file a tool leaves anywhere else is not seen.
 - Launchers are recognised by name and found on PATH. `bench check`
   warns of one this machine lacks; a run that needs it is refused. `run.json` records the
   path and sha256 of each; they are not locked.

@@ -111,19 +111,13 @@ def named_by_log(
     """The truths the analysis's locked method-log entries rely on.
 
     `locked` holds the entry numbers the lock was made with: an entry added
-    later, perhaps after the results were seen, adds no truth. Where the
+    later, perhaps after the results were seen, adds no truth and drops none.
+    A truth a locked entry drops (`Drops truth`) is not among them. Where the
     analysis is scored, each truth is also checked against what it is compared
     with; `lock add` and scoring both come through here.
     """
     entries = methodlog.parse(methodlog.read_log(root))
-    named = [
-        name
-        for entry in entries
-        if entry.number in locked
-        and entry.fields.get("Analysis") == analysis
-        and not methodlog.is_explanation(entry)
-        for name in methodlog.truth_ids(entry)
-    ]
+    named, _ = methodlog.standing_truths(entries, analysis, locked)
     known = {t.id: t for t in truths}
     found = tuple(
         _truth_set(root, bench, known[name])
