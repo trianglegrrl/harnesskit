@@ -39,7 +39,7 @@ class Job:
     input: Input
     tree: Tree
     samples: tuple[str, ...]
-    max_no_call: float
+    max_no_call: float | None  # None: an unscored run with no limit yet
     max_failed: float
     keep: bool  # whether parsed calls and raw output may stay on disk
     chain: tuple[Input, ...]  # the published input, then each conversion
@@ -57,6 +57,10 @@ def _samples(root: Path, dataset: Dataset) -> tuple[str, ...]:
     if bad := [found for n in names if (found := ids.problem(n))]:
         raise RunError(f"{dataset.samples}: {bad[0]}")
     return names
+
+
+def _has_limit(analysis, config: Config) -> bool:
+    return config.max_no_call is not None or analysis.max_no_call is not None
 
 
 def _job(root: Path, bench, analysis, config: Config, pilot: bool) -> Job:
@@ -83,7 +87,7 @@ def _job(root: Path, bench, analysis, config: Config, pilot: bool) -> Job:
         input=source,
         tree=next(t for t in bench.trees if t.id == config.tree),
         samples=_samples(root, dataset),
-        max_no_call=limit("max_no_call"),
+        max_no_call=limit("max_no_call") if _has_limit(analysis, config) else None,
         max_failed=limit("max_failed"),
         keep=not pilot or dataset.pilot_only,
         chain=chain,

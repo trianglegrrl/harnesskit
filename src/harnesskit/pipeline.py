@@ -53,7 +53,8 @@ def unknown() -> dict[str, Path]:
 
 def artefact_dir(root: Path, artefact: Artefact) -> Path:
     path = root / artefact.path
-    return path if artefact.manifest else path.parent
+    directory = artefact.manifest or artefact.manifest_awaited
+    return path if directory else path.parent
 
 
 def _substitute(raw: str, values: Mapping[str, object]) -> tuple[str, list[str]]:

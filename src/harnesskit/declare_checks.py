@@ -169,6 +169,17 @@ def _primaries(bench: Bench) -> Iterator[str]:
                 )
 
 
+class NoLimit(str):
+    """A config with no no-call limit: a problem an unscored run can do
+    without, since that run is where the limit is chosen."""
+
+    def __new__(cls, config: str, analysis: str) -> NoLimit:
+        text = f"config {config}: no 'max_no_call' here or in analysis {analysis}"
+        found = super().__new__(cls, text)
+        found.config, found.analysis = config, analysis
+        return found
+
+
 def _limits(bench: Bench) -> Iterator[str]:
     """Every config has a no-call limit; an unset max_failed means none may fail."""
     defaults = {a.id: a.max_no_call for a in bench.analyses}
@@ -177,9 +188,7 @@ def _limits(bench: Bench) -> Iterator[str]:
             continue
         for name in config.analysis:
             if name in defaults and defaults[name] is None:
-                yield (
-                    f"config {config.id}: no 'max_no_call' here or in analysis {name}"
-                )
+                yield NoLimit(config.id, name)
 
 
 def _artefacts(bench: Bench) -> Iterator[tuple[str, Artefact]]:

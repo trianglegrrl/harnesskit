@@ -71,7 +71,10 @@ def counts(rows: tuple[Row, ...]) -> tuple[int, int]:
     return seen["no-call"], seen["failed"]
 
 
-def flags(rows: tuple[Row, ...], max_no_call: float, max_failed: float) -> list[str]:
+def flags(
+    rows: tuple[Row, ...], max_no_call: float | None, max_failed: float
+) -> list[str]:
+    """A limit of None (an unscored run with none declared yet) flags nothing."""
     found = []
     for label, count, name, limit in zip(
         ("no-call", "failed"),
@@ -80,7 +83,7 @@ def flags(rows: tuple[Row, ...], max_no_call: float, max_failed: float) -> list[
         (max_no_call, max_failed),
     ):
         share = count / len(rows)
-        if share > limit:
+        if limit is not None and share > limit:
             found.append(f"{label} share {share:.2f} is over {name} {limit}")
     return found
 

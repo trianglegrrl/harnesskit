@@ -58,6 +58,8 @@ class Summary:
     preparation: tuple[dict, ...]
     stochastic: dict[str, int]
     ignored: tuple[str, ...] = ()
+    # configs of an unscored run that had no no-call limit to be flagged by
+    no_limit: tuple[str, ...] = ()
 
     @property
     def failed(self) -> int:
@@ -324,6 +326,7 @@ def _record_run(
             "runs": len(summary.records),
             "failed": summary.failed,
             "flagged": summary.flagged,
+            "no_call_limit_missing": list(summary.no_limit),
         },
     )
 
@@ -350,8 +353,9 @@ def run(
     """Run an analysis's configurations; refuses before executing anything."""
     root, results = root.resolve(), results.resolve()
     loaded = declare.load(root)
-    if loaded.problems:
-        raise RunError(f"hk bench check finds problems, first: {loaded.problems[0]}")
+    problems = declare.for_a_pilot(loaded.problems) if pilot else loaded.problems
+    if problems:
+        raise RunError(f"hk bench check finds problems, first: {problems[0]}")
     install_root = (install or installs.default_root()).resolve()
     places = (results, install_root)  # the kit's own writing
     try:
@@ -385,7 +389,9 @@ def run(
                 records, differs = _execute(state, jobs, prints, locked, places)
     except (lock.LockError, gitrepo.GitError, hashing.HashError, *_EXPECTED) as error:
         raise RunError(str(error)) from None
-    summary = Summary(results, records, tuple(state.preparation), differs, excepted)
+    no_limit = tuple(j.config.id for j in jobs if j.max_no_call is None)
+    preparation = tuple(state.preparation)
+    summary = Summary(results, records, preparation, differs, excepted, no_limit)
     environments = runplan.environments(loaded.bench, jobs)
     _record_run(summary, analysis, pilot, locked, launchers, environments, jobs)
     return summary

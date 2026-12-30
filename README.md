@@ -227,7 +227,7 @@ It ends with `n=4 exact=4` for each of three repetitions and writes `../export`.
   kind, or two sample ids of one dataset, may not differ only in case.
 - **Keys with no effect** in 0.1: `runtime`, `ranked_output`, `depths` and
   `seeds` are recorded and nothing is done with them; `bench check` warns of
-  each. `depths` and `seeds` are still required beside `derived_from`.
+  each. `depths` and `seeds` are optional.
 - **Parser**: `parser(output_path)` returns one
   `(sample id, "call" | "no-call" | "failed", call or None)` per sample.
   A parser must check that the output is complete (a footer, a final newline, a
