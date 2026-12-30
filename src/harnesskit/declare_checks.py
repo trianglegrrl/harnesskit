@@ -245,14 +245,14 @@ def _files(root: Path, bench: Bench, truths: tuple[Truth, ...]) -> Iterator[str]
 
 
 def no_effect(bench: Bench) -> list[str]:
-    """A warning for each declared key that 0.1 reads and does nothing with."""
+    """A warning for each declared key that 0.2 reads and does nothing with."""
     keys = (
         ("tool", bench.tools, ("runtime", "ranked_output")),
         ("converter", bench.converters, ("runtime",)),
         ("dataset", bench.datasets, ("depths", "seeds")),
     )
     return [
-        f"{label} {item.id}: '{key}' is recorded but has no effect in 0.1"
+        f"{label} {item.id}: '{key}' is recorded but has no effect in 0.2"
         for label, items, names in keys
         for item in items
         for key in names

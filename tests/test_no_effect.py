@@ -1,4 +1,4 @@
-"""Keys 0.1 reads and does nothing with: said, not refused."""
+"""Keys 0.2 reads and does nothing with: said, not refused."""
 
 import shutil
 
@@ -18,7 +18,7 @@ def check(tmp_path, capsys, broken=None):
 
 def test_broken_each_key_without_effect_is_warned_of(tmp_path, capsys):
     code, lines = check(tmp_path, capsys, "keys-without-effect")
-    said = "is recorded but has no effect in 0.1"
+    said = "is recorded but has no effect in 0.2"
     assert [line for line in lines if said in line] == [
         f"warning: tool subject: 'runtime' {said}",
         f"warning: tool subject: 'ranked_output' {said}",

@@ -7,7 +7,7 @@ the first scored run, runs and measures each tool, scores the calls, and
 exports only what the lock still covers. The design is in `SPEC.md`; choices
 made where it was silent are in `SPEC-QUESTIONS.md`.
 
-Status: unreleased (0.1). Standard library only; Python 3.11 or later and `git`.
+Status: 0.2.0; what changed since 0.1 is in `CHANGELOG.md`. Standard library only; Python 3.11 or later and `git`.
 
 ## Install
 
@@ -237,7 +237,7 @@ It ends with `n=4 exact=4` for each of three repetitions and writes `../export`.
   `better`. `better` needs `test = "mcnemar-exact"`, `alpha` and
   `correction = "holm"`: the subject must be observed better, and the tests of
   one criterion are judged together by Holm's method.
-- **Keys with no effect** in 0.1: `runtime`, `ranked_output`, `depths` and
+- **Keys with no effect** in 0.2: `runtime`, `ranked_output`, `depths` and
   `seeds` are recorded and nothing is done with them; `bench check` warns of
   each. `depths` and `seeds` are optional.
 - **Parser**: `parser(output_path)` returns one
