@@ -57,6 +57,13 @@ def _listed(bench: Bench, name: str) -> bool:
     return templates.within(name, bench.not_subject_code)
 
 
+def is_left_out(bench: Bench, name: str, held: Container[str]) -> bool:
+    """Whether a file is code the project left out of both hashes: listed, of
+    an importable suffix, and not held by the protocol. Nothing else below a
+    listed directory is left out."""
+    return name.endswith(IMPORTABLE) and name not in held and _listed(bench, name)
+
+
 def subject_code(root: Path, bench: Bench, held: Container[str]) -> dict[str, str]:
     """Every other one: what the protocol does not hold is the subject's,
     unless the project lists it in `not_subject_code`."""
@@ -66,4 +73,4 @@ def subject_code(root: Path, bench: Bench, held: Container[str]) -> dict[str, st
 
 def left_out(root: Path, bench: Bench, held: Container[str]) -> list[str]:
     """The tracked code in neither hash: listed, and not held by the protocol."""
-    return [n for n in tracked(root) if n not in held and _listed(bench, n)]
+    return [n for n in tracked(root) if is_left_out(bench, n, held)]

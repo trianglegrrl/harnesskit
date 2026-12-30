@@ -20,8 +20,8 @@ from harnesskit import (
     otherruns,
     score,
     sincelock,
+    repocode,
     stats,
-    templates,
 )
 
 _PENDING = "approval-pending"
@@ -165,7 +165,8 @@ def _changed(root: Path, context: score.Context) -> list[str]:
     now = sincelock.names(root, held.record, since, bench)
     found = sorted({*now, *(context.found.meta.get("changed_since_lock") or ())})
     # code declared to be no part of the subject is named, never refused
-    strict = [n for n in found if not templates.within(n, bench.not_subject_code)]
+    protocol = held.record["protocol"]["files"]
+    strict = [n for n in found if not repocode.is_left_out(bench, n, protocol)]
     if strict and bench.strict_tree:
         raise ExportError(
             "strict_tree: tracked files changed after the lock and are in neither "

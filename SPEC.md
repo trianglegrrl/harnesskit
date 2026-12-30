@@ -539,8 +539,10 @@ paths and the files left out, as `not_subject_code`, outside both hashes. The
 list is in `bench.toml`, so changing it is a protocol change. Scoring may not
 import a file left out: `lock add`, a scored run, `score` and `export` refuse a
 loaded module of the project that is in neither hash, as before. A changed
-file that is left out is still listed in `changed_since_lock`, and
-`strict_tree` does not refuse it.
+code file that is left out is still listed in `changed_since_lock`, and
+`strict_tree` does not refuse it. Only code is left out: any other file below
+a listed directory, a table a parser could read for one, is treated as it
+always was.
 
 The version is the output of `version_cmd` (run at `lock add`, 60 s limit; a
 non-zero exit or no output refuses), or the declared `version` when there is no

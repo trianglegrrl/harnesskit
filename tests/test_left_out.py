@@ -147,3 +147,20 @@ def test_lock_add_says_how_much_is_left_out(fresh, capsys):
     assert cli.main(["lock", "add", "speed", "--root", str(repo.root)]) == 0
     said = "in neither hash, by not_subject_code: 1 tracked code file(s), named in the lock"
     assert said in capsys.readouterr().out.splitlines()
+
+
+def test_broken_strict_tree_still_refuses_a_data_file_below_a_listed_directory(
+    benched,
+):
+    """Only code is left out: a table a parser could read is no part of that."""
+
+    def prepare(root):
+        write(root, "tests/test_thing.py", "X = 1\n")
+        write(root, "tests/expected.tsv", "S1\tH1\n")
+        edit(root, REMOTE, REMOTE + '\nstrict_tree = true\nnot_subject_code = ["tests"]')
+
+    repo, results = benched(prepare=prepare)
+    write(repo.root, "tests/expected.tsv", "S1\tH2\n")
+    repo.commit("after the run")
+    with pytest.raises(export.ExportError, match="strict_tree.*tests/expected.tsv"):
+        export.export(repo.root, "accuracy", results)
