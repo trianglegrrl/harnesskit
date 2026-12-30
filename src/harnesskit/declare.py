@@ -64,14 +64,20 @@ def load(root: Path) -> Declarations:
 def _without_the_unfilled(problems: list[str], unfilled: list[str]) -> list[str]:
     """A sample_files or a no-call limit still to be written is a placeholder,
     not also missing."""
-    open_ = {p.partition(": ")[0] for p in unfilled if ": sample_files " in p}
-    limits = {p.partition(": ")[0] for p in unfilled if ": max_no_call = " in p}
+    open_ = _owners(unfilled, "sample_files ")
+    limits = _owners(unfilled, "max_no_call = ")
     return [
         p
         for p in problems
         if not (": needs sample_files " in p and p.partition(": ")[0] in open_)
         and not (isinstance(p, NoLimit) and _awaited(p, limits))
     ]
+
+
+def _owners(unfilled: list[str], key: str) -> set[str]:
+    """The tables with a placeholder under this key; its text is not searched."""
+    parts = (p.partition(": ") for p in unfilled)
+    return {owner for owner, _, rest in parts if rest.startswith(key)}
 
 
 def _awaited(problem: NoLimit, limits: set[str]) -> bool:

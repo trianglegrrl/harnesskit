@@ -1,13 +1,14 @@
 """Declarations still being drafted: one placeholder is one placeholder, and an
 unscored run needs no no-call limit (issues 4 to 7)."""
 
+import json
 import shutil
 
 import pytest
-from conftest import TESTS
-from test_runner import go, use
+from conftest import TESTS, Repo
+from test_runner import edit, go, per_sample, plain, scored, use  # noqa: F401
 
-from harnesskit import cli, declare, hashing, runner
+from harnesskit import cli, declare, hashing, lock, runner, runplan
 
 LIMIT = 'analysis speed-accuracy: max_no_call = "TODO: choose after the unscored run"'
 MANIFEST = (
@@ -88,6 +89,8 @@ def test_broken_a_pilot_with_no_limit_runs_and_flags_no_no_call(tmp_path):
     assert [r["status"] for r in summary.records] == ["ok", "ok"]
     assert [(r["rows"], r["no_calls"]) for r in summary.records] == [(3, 3), (3, 3)]
     assert [r["flags"] for r in summary.records] == [[], []]
+    stored = json.loads((tmp_path / "results/run.json").read_text("utf-8"))
+    assert stored["no_call_limit_missing"] == ["main"]
 
 
 def test_a_pilot_with_no_limit_prints_each_no_call_share(tmp_path, capsys):
@@ -112,9 +115,7 @@ def test_a_pilot_with_a_placeholder_limit_runs(tmp_path):
     assert [r["flags"] for r in go(root, tmp_path).records] == [[], []]
 
 
-def test_a_pilot_with_no_limit_still_flags_failed_samples_and_other_problems(
-    tmp_path,
-):
+def test_a_pilot_with_no_limit_is_still_refused_any_other_problem(tmp_path):
     root = run_project(tmp_path, "run-pilot-no-limit")
     bench = root / "harness/bench.toml"
     text = bench.read_text(encoding="utf-8")
@@ -144,3 +145,63 @@ def test_a_derived_dataset_needs_neither_depths_nor_seeds(project):
     bench.write_text(text.replace(old, ""), encoding="utf-8")
     loaded = declare.load(root)
     assert (loaded.problems, loaded.placeholders) == ((), ())
+
+
+def test_a_pilot_with_no_limit_still_flags_failed_samples(tmp_path):
+    root = run_project(tmp_path, "run-crash-one-sample")
+    per_sample(root)
+    edit(root, "max_no_call = 0.2\n", "")
+    record = go(root, tmp_path).records[0]
+    assert record["flags"] == ["failed share 0.33 is over max_failed 0.0"]
+
+
+def test_a_run_with_a_limit_lists_no_config_as_missing_one(tmp_path):
+    go(run_project(tmp_path, "run-pilot-all-no-calls"), tmp_path)
+    stored = json.loads((tmp_path / "results/run.json").read_text("utf-8"))
+    assert stored["no_call_limit_missing"] == []
+
+
+def test_a_placeholder_limit_excuses_only_its_own_analysis(tmp_path):
+    root = run_project(tmp_path, "run-pilot-no-limit")
+    rule = 'inclusion_rule = "Runs offline."\n'
+    edit(root, rule, rule + 'max_no_call = "TODO: after the pilot"\n')
+    edit(root, "[[tree]]", f"[analysis.other]\n{rule}\n[[tree]]")
+    edit(root, 'analysis = ["speed"]', 'analysis = ["speed", "other"]')
+    assert declare.load(root).problems == (
+        "config main: no 'max_no_call' here or in analysis other",
+    )
+
+
+def test_a_placeholder_that_only_mentions_the_limit_excuses_nothing(tmp_path):
+    root = run_project(tmp_path, "run-pilot-no-limit")
+    edit(root, '"Runs offline."', '"TODO: write it. Note: max_no_call = 0.2 maybe"')
+    assert declare.load(root).problems == (
+        "config main: no 'max_no_call' here or in analysis speed",
+    )
+
+
+def test_only_a_pilot_is_planned_without_a_limit(tmp_path):
+    root = run_project(tmp_path, "run-pilot-no-limit")
+    loaded = declare.load(root)
+    assert runplan.select(root, loaded, "speed", True)[0].max_no_call is None
+    with pytest.raises(runplan.RunError, match="no 'max_no_call'"):
+        runplan.select(root, loaded, "speed", False)
+
+
+def test_a_scored_run_is_refused_a_placeholder_limit(scored, tmp_path):
+    repo = scored()
+    edit(repo.root, "max_no_call = 0.2", 'max_no_call = "TODO: after the pilot"')
+    repo.commit("the limit is open again")
+    with pytest.raises(runner.RunError, match="placeholder left to fill"):
+        go(repo.root, tmp_path, pilot=False)
+
+
+def test_lock_add_is_refused_a_placeholder_limit(plain, tmp_path, monkeypatch):
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    root = plain()
+    edit(root, "max_no_call = 0.2", 'max_no_call = "TODO: after the pilot"')
+    repo = Repo(root, tmp_path / "remote.git")
+    repo.commit("project")
+    with pytest.raises(lock.LockError, match="placeholder"):
+        lock.add(repo.root, "speed")

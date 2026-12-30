@@ -27,7 +27,9 @@ been exercised. From a checkout of the commit, without installing:
     hk lock add <analysis>                commit everything first; then commit
                                           the lock and push it
     hk lock verify <analysis> [--rehash] [--run-version-cmd]
-    hk bench run <analysis> --results <new dir> --pilot    before the lock too
+    hk bench run <analysis> --results <new dir> --pilot    before the lock too;
+                                          needs no max_no_call, so run it
+                                          to choose one
     hk bench run <analysis> --results <new dir>            the scored run
     hk bench score <analysis> --results <dir>
     hk bench export <analysis> --results <dir> --out <new dir> [--main <config>]

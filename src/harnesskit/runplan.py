@@ -59,8 +59,16 @@ def _samples(root: Path, dataset: Dataset) -> tuple[str, ...]:
     return names
 
 
-def _has_limit(analysis, config: Config) -> bool:
-    return config.max_no_call is not None or analysis.max_no_call is not None
+def _no_call_limit(analysis, config: Config, pilot: bool) -> float | None:
+    """The config's limit, else the analysis's; only a pilot may have none."""
+    for limit in (config.max_no_call, analysis.max_no_call):
+        if limit is not None:
+            return limit
+    if pilot:
+        return None
+    raise RunError(
+        f"config {config.id}: no 'max_no_call' here or in analysis {analysis.id}"
+    )
 
 
 def _job(root: Path, bench, analysis, config: Config, pilot: bool) -> Job:
@@ -87,7 +95,7 @@ def _job(root: Path, bench, analysis, config: Config, pilot: bool) -> Job:
         input=source,
         tree=next(t for t in bench.trees if t.id == config.tree),
         samples=_samples(root, dataset),
-        max_no_call=limit("max_no_call") if _has_limit(analysis, config) else None,
+        max_no_call=_no_call_limit(analysis, config, pilot),
         max_failed=limit("max_failed"),
         keep=not pilot or dataset.pilot_only,
         chain=chain,
