@@ -47,11 +47,13 @@ def _built_in_trees(bench: Bench) -> Iterator[str]:
     for tree in bench.trees:
         where = f"tree {tree.id}"
         stated = bool(tree.differences) + bool(tree.differences_unknown)
-        if tree.built_in:
-            if not tree.adapted_from:
-                yield f"{where}: a built-in tree needs 'adapted_from'"
+        if tree.built_in and tree.adapted_from:
             if stated != 1:
                 yield f"{where}: needs 'differences' or 'differences_unknown'"
+        elif tree.built_in:  # its own tree, derived from no declared one
+            for key in ("differences", "differences_unknown"):
+                if getattr(tree, key):
+                    yield f"{where}: '{key}' needs 'adapted_from'"
         elif tree.differences_unknown:
             yield f"{where}: 'differences_unknown' is only for a built-in tree"
 

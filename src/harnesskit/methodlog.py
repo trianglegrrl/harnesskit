@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -24,6 +24,8 @@ FIELDS = (
 )
 # optional: an entry with it says why runs were flagged, and no lock holds it
 EXPLAINS = "Explains"
+# optional: truths an earlier entry of the analysis named, and this one takes away
+DROPS = "Drops truth"
 # <nnn>-<config>-r<k>, as the runner names a run
 _RUN = re.compile(r"(?:00[1-9]|0[1-9]\d|[1-9]\d{2,})-(.+)-r[1-9]\d*")
 _HEADING = re.compile(r"## (\d+)\. (.*\S) \((\d{4}-\d{2}-\d{2})\)\s*")
@@ -98,8 +100,44 @@ def parse(text: str) -> tuple[Entry, ...]:
 
 def truth_ids(entry: Entry) -> tuple[str, ...]:
     """The ids of the Truth field, split at commas; 'none' means no id."""
-    parts = (part.strip(" .`\n") for part in entry.fields.get("Truth", "").split(","))
+    return _ids(entry.fields.get("Truth", ""))
+
+
+def _ids(value: str) -> tuple[str, ...]:
+    parts = (part.strip(" .`\n") for part in value.split(","))
     return tuple(part for part in parts if part and part.lower() != "none")
+
+
+def dropped_ids(entry: Entry) -> tuple[str, ...]:
+    """The ids of the optional Drops truth field."""
+    return _ids(entry.fields.get(DROPS, ""))
+
+
+def standing_truths(
+    entries: Iterable[Entry], analysis: str, locked: Iterable[int] | None = None
+) -> tuple[tuple[str, ...], tuple[dict, ...]]:
+    """The truth ids an analysis's entries name, in order, less those a later
+    entry drops; and each drop that stands, with its entry. With `locked`, only
+    the entries of those numbers count: one no lock holds adds and drops none."""
+    names: dict[str, None] = {}
+    dropped: dict[str, dict] = {}
+    for entry in entries:
+        if entry.fields.get("Analysis") != analysis or is_explanation(entry):
+            continue
+        if locked is not None and entry.number not in locked:
+            continue
+        for name in dropped_ids(entry):
+            if names.pop(name, 0) is None:
+                after = entry.fields.get("After a result", "")
+                dropped[name] = {
+                    "truth": name,
+                    "entry": entry.number,
+                    "after_a_result": after,
+                }
+        for name in truth_ids(entry):
+            names[name] = None
+            dropped.pop(name, None)
+    return tuple(names), tuple(dropped.values())
 
 
 def is_explanation(entry: Entry) -> bool:
@@ -137,6 +175,24 @@ def _explains_problems(entry: Entry) -> Iterator[str]:
         value = entry.fields.get(field, "")
         if value and value.strip(" .`\n").lower() != "none":
             yield f"an 'Explains' entry takes '{field}: none'"
+    if DROPS in entry.fields:
+        yield f"an 'Explains' entry takes no '{DROPS}'"
+
+
+def _drop_problems(entry: Entry, earlier: Iterable[Entry]) -> Iterator[str]:
+    """A drop takes away what an earlier entry of the analysis named."""
+    if DROPS not in entry.fields or is_explanation(entry):
+        return
+    drops = dropped_ids(entry)
+    if not drops:
+        yield f"'{DROPS}' names no truth"
+    analysis = entry.fields.get("Analysis", "")
+    standing, _ = standing_truths(earlier, analysis)
+    for name in drops:
+        if name in truth_ids(entry):
+            yield f"'{name}' is in both 'Truth' and '{DROPS}'"
+        elif name not in standing:
+            yield f"'{DROPS}': no earlier entry of {analysis} names '{name}'"
 
 
 def _field_problems(
@@ -155,7 +211,7 @@ def _field_problems(
     if analyses is not None and analysis and analysis not in analyses:
         yield f"analysis '{analysis}' is not in bench.toml"
     if truths is not None:
-        for name in truth_ids(entry):
+        for name in (*truth_ids(entry), *dropped_ids(entry)):
             if name not in truths:
                 yield f"truth id '{name}' is not in truth.toml"
 
@@ -166,6 +222,7 @@ def problems(
     """Every problem in the log; None skips the check of those ids."""
     found: list[str] = []
     expected, previous = 1, None
+    read: list[Entry] = []
     for line_number, lines in _blocks(text):
         try:
             entry = _entry(line_number, lines)
@@ -187,6 +244,8 @@ def problems(
                 )
             previous = (date, entry.number)
         found += [f"{where}: {p}" for p in _field_problems(entry, analyses, truths)]
+        found += [f"{where}: {p}" for p in _drop_problems(entry, read)]
+        read.append(entry)
     return found or ([] if _blocks(text) else ["no entries"])
 
 

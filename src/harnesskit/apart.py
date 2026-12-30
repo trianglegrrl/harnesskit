@@ -9,10 +9,19 @@ from harnesskit import score
 
 
 def trees(root: Path, context: score.Context) -> Iterator[dict]:
-    """The adapted trees, with what is declared to differ."""
+    """The adapted trees, with what is declared to differ, and each tree built
+    into a tool that is declared as adapted from none."""
     used = {c.tree for c in context.configs} | set(context.analysis.scoring_trees)
     for tree in context.loaded.bench.trees:
-        if tree.id in used and tree.adapted_from:
+        if tree.id in used and tree.built_in and not tree.adapted_from:
+            yield {
+                "tree": tree.id,
+                "adapted_from": "",
+                "differences": "",
+                "differences_unknown": "",
+                "built_in": True,
+            }
+        elif tree.id in used and tree.adapted_from:
             differences = ""
             if tree.differences:
                 differences = (root / tree.differences).read_text(encoding="utf-8")

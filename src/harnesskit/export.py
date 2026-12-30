@@ -253,6 +253,14 @@ def _tables(scored: score.Score, per_config: dict) -> tuple[dict, dict]:
     return table(True), table(False)
 
 
+def _dropped(root: Path, context: score.Context) -> list[dict]:
+    """The truths a locked entry of the method log took away, with the entry
+    and whether it was written after a result."""
+    entries = methodlog.parse(methodlog.read_log(root))
+    locked = context.standing.record["log_entries"]
+    return list(methodlog.standing_truths(entries, context.analysis.id, locked)[1])
+
+
 def _document(
     root: Path, scored: score.Score, flagged: list[dict], changed: list[str]
 ) -> dict:
@@ -275,6 +283,7 @@ def _document(
         "head": context.found.meta.get("head"),
         "changed_since_lock": changed,
         "not_subject_code": list(context.loaded.bench.not_subject_code),
+        "unhashed_beside_hashed": context.found.meta.get("unhashed_beside_hashed"),
         "protocol_hash": held.record["protocol"]["hash"],
         "subject_hash": held.record["subject"]["hash"],
         "artefacts": {
@@ -284,6 +293,7 @@ def _document(
         "secondary": secondary,
         "criteria": criteria.evaluate(scored, per_config),
         "truths": report["truths"],
+        "dropped_truths": _dropped(root, context),
         "shuffle_check": report["shuffle_check"],
         "relation_changes": report["relation_changes"],
         "disagreement": report["disagreement"],

@@ -78,6 +78,17 @@ def _beside_the_timing(record: dict) -> str:
     return f"no-call share {share}, wall {wall}"
 
 
+def _beside_hashed(found: dict) -> Iterator[str]:
+    """Files in no hash that a tool may have read or left."""
+    why = "a tool may read it: a first run and a later one are then not alike"
+    if found.get("at_start"):
+        names = ", ".join(found["at_start"])
+        yield f"beside hashed files when the run began, and in no hash: {names} ({why})"
+    if found.get("appeared"):
+        names = ", ".join(f"{a['path']} (after {a['after_run']})" for a in found["appeared"])
+        yield f"appeared beside hashed files during the run: {names}"
+
+
 def _bench_run(args: argparse.Namespace) -> int:
     summary = runner.run(args.root, args.analysis, args.results, pilot=args.pilot)
     for record in summary.records:
@@ -94,6 +105,8 @@ def _bench_run(args: argparse.Namespace) -> int:
         print(f"{measure.NOT_ISOLATED}: {measure.isolation_reason()}")
     if summary.ignored:
         print(f"ignored by git, not checked: {', '.join(summary.ignored)}")
+    for line in _beside_hashed(summary.beside or {}):
+        print(f"warning: {line}")
     for config, count in summary.stochastic.items():
         print(f"{config}: {count} sample(s) differ between repetitions")
     if summary.no_limit:
