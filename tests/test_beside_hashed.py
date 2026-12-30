@@ -6,7 +6,7 @@ import json
 
 from test_runner import commit_lock_push, fresh, go, plain  # noqa: F401
 
-from harnesskit import cli, export
+from harnesskit import cli, export, runner
 
 KEY = "unhashed_beside_hashed"
 
@@ -92,3 +92,22 @@ def test_the_export_carries_what_the_run_recorded(benched):
     repo, results = benched()
     document = export.export(repo.root, "accuracy", results)
     assert document[KEY] == {"at_start": [], "appeared": []}
+
+
+def test_broken_a_file_left_by_a_version_command_is_put_down_to_its_run(
+    fresh, tmp_path, monkeypatch
+):
+    """The version is read after a config's first run, so the file is there
+    before the second begins."""
+    fresh.commit("project")
+    said = runner._version
+
+    def leaving_a_cache(*args, **kwargs):
+        (fresh.root / "trees/tree.cache").write_text("x\n", encoding="utf-8")
+        return said(*args, **kwargs)
+
+    monkeypatch.setattr(runner, "_version", leaving_a_cache)
+    summary = go(fresh.root, tmp_path)
+    assert stored(summary)["appeared"] == [
+        {"path": "trees/tree.cache", "after_run": "001-main-r1"}
+    ]

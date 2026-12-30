@@ -244,7 +244,6 @@ def _execute(
         started = datetime.datetime.now(datetime.UTC).isoformat()
         name = f"{position:03d}-{job.config.id}-r{number}"
         result, rows = state.one(job, name, before)
-        watch.after(name)
         if job.config.id not in versions:  # after prepare, which may install it
             broken = state.work(job)[1]
             versions[job.config.id] = (
@@ -253,6 +252,7 @@ def _execute(
                 else _version(state.machine, job, locked, state.directory(job))
             )
             state.checker(job, before, state.work(job)[2])()
+        watch.after(name)  # after version_cmd too: it may leave a file
         record = _identity(root, job, locked) | result
         record |= {"order": position, "repetition": number, "started": started}
         record |= {"tool_version": versions[job.config.id]}

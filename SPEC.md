@@ -439,8 +439,11 @@ a hashed file is a declared artefact or resource, a manifest of a dataset or
 input, or a file such a manifest lists. `at_start` holds those there when the
 run began; `appeared` holds each that came later, with the run after which it
 was first seen. A directory is named with a slash and not looked into. The
-terminal warns of both and the export carries the record. Nothing is refused
-or flagged: `hk` does not know whether the file was read. Where the project is
+terminal warns of both and the export carries the record. The run named is
+the one after which the file was first seen: that run's `prepare`, conversion
+or `version_cmd` may have left it. The record itself refuses and flags
+nothing, since `hk` does not know whether the file was read; the other checks
+on such files stand (section 13). Where the project is
 in no git repository the value is null.
 
 The subject's version is the one the lock holds, except where its
@@ -846,8 +849,7 @@ the runs made again under it. A later entry may name the truth again. `log
 check` requires each id to be one an earlier entry of the analysis named and
 none has dropped since, and not to be in the entry's own `Truth`. The export
 lists each drop that stands as `dropped_truths`, with the entry's number and
-its `After a result`, so a truth taken away after the results were seen is
-shown as that.
+what it says of `After a result`, which `hk` does not check.
 
 ### Explaining a flagged run
 
@@ -941,8 +943,11 @@ The limits as `README.md` states them, word for word.
   read it on the next run, so that a first run and a later one differ in time
   and memory. `run.json` and the export name such files as
   `unhashed_beside_hashed`, those present when the run began and those that
-  appeared, and `hk bench run` warns of them. Nothing is refused or flagged,
-  and a file a tool leaves anywhere else is not seen.
+  appeared, and `hk bench run` warns of them. The record itself refuses and flags nothing. Other checks still do: any run
+  refuses an unlisted file inside a directory artefact, and a scored run
+  refuses a file git does not ignore, or one in or below the folder of a
+  protocol file (a manifest, wrapper or parser, say).
+  A file a tool leaves anywhere else is not seen.
 - Launchers are recognised by name and found on PATH. `bench check`
   warns of one this machine lacks; a run that needs it is refused. `run.json` records the
   path and sha256 of each; they are not locked.

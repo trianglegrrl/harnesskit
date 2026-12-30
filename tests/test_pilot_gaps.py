@@ -185,3 +185,13 @@ def test_broken_a_drop_of_an_unknown_truth_is_named_twice_over():
         "entry 2: truth id 'ghost' is not in truth.toml",
         "entry 2: 'Drops truth': no earlier entry of accuracy names 'ghost'",
     ]
+
+
+def test_broken_a_drop_added_after_the_lock_changes_nothing_in_the_export(benched):
+    """The export may not call a truth dropped while it is still scored."""
+    repo, results = benched()
+    log = repo.root / LOG
+    log.write_text(log.read_text("utf-8") + dropping(), encoding="utf-8")
+    document = export.export(repo.root, "accuracy", results)
+    assert [t["id"] for t in document["truths"]] == ["lab", "relatives"]
+    assert document["dropped_truths"] == []
