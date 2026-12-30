@@ -15,8 +15,9 @@ There is no published package. Install a pinned commit from a clone:
 
     python3 -m pip install "git+file:///path/to/harnesskit@<full commit hash>"
 
-pip fetches the build tool (setuptools 68 or later) for this; that step has not
-been exercised. From a checkout of the commit, without installing:
+pip fetches the build tool (setuptools 68 or later) for this, so it needs the
+network. That was done once for 0.2.0, on macOS with Python 3.11. From a
+checkout of the commit, without installing:
 
     PYTHONPATH=src python3 -m harnesskit.cli bench check --root <project>
 
