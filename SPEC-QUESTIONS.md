@@ -244,25 +244,25 @@ isolation is required and the command that had the network was not a declared
 
 ## Tests written after their code
 
-For the reviewer: where a test on this branch was not first seen failing on the behaviour it holds.
+Where a test of 0.1 was not first seen failing on the behaviour it holds.
 
-- `7da6762`: the time limit test passed at once; the timeout already existed.
-- `0d7729b`: the lock tests failed only at import. Each new lock check was then disabled in a scratch copy and its test failed.
-- `23c6655`: the self-consistency test and the two canary-layout tests were added after the code.
-- `f986357`: the end-to-end tests were written after the code they exercise.
-- `ed716cc`: the subject's `settings_source` test holds behaviour that already existed.
-- `9962aac`: the linked-directory, force-added-file and missing-output tests hold existing behaviour; the per-sample case of the undeclared-id test was added after.
-- `a635441`: the argv and token tests were seen failing only at import. Of the cleantree and log tests, run against the old code afterwards, seven pass there and the six for new behaviour fail.
-- `f465bab`: the listed-helper, ignored-directory and verify-after-edit tests passed before the change; they are controls.
-- `80a6fca`: seen failing on behaviour: the BASH_ENV and PYTHONPATH tests (also in their final form, against the old source), the undeclared-variable test and the code-loading refusals sampled. The other new tests failed only because `env_pass` was an unknown key.
-- `5745455`: the test on links that stay inside an install was not run alone before the change.
-- `25f9181`: the expected tree name in the no-canary test was corrected after the code (`alt` sorts before `pt`); it failed before the change for want of any refusal.
-- `1ab967b`: the export tests were first seen failing at import; three were then run against the old source and failed on behaviour. The digest test covers a new function.
+- The time limit test passed at once; the timeout already existed.
+- The lock tests failed only at import. Each new lock check was then disabled in a scratch copy and its test failed.
+- The self-consistency test and the two canary-layout tests were added after the code.
+- The end-to-end tests were written after the code they exercise.
+- The subject's `settings_source` test holds behaviour that already existed.
+- The linked-directory, force-added-file and missing-output tests hold existing behaviour; the per-sample case of the undeclared-id test was added after.
+- The argv and token tests were seen failing only at import. Of the cleantree and log tests, run against the old code afterwards, seven pass there and the six for new behaviour fail.
+- The listed-helper, ignored-directory and verify-after-edit tests passed before the change; they are controls.
+- The `env_pass` tests. Seen failing on behaviour: the BASH_ENV and PYTHONPATH tests (also in their final form, against the old source), the undeclared-variable test and the code-loading refusals sampled. The other new tests failed only because `env_pass` was an unknown key.
+- The test on links that stay inside an install was not run alone before the change.
+- The expected tree name in the no-canary test was corrected after the code (`alt` sorts before `pt`); it failed before the change for want of any refusal.
+- The export tests were first seen failing at import; three were then run against the old source and failed on behaviour. The digest test covers a new function.
 - The `java Main` cases were added after the rule; each fails with the rule removed.
-- Environment change (`671d891`): the tests of what the child finds (kept names, the locale, a program that cannot start) passed before it, since `env -i` did the same. The locale test first asked a Python child, which rewrites the locale itself, and passed without the restore; it now asks `env` and fails with the restoring line of `envshim.py` removed.
-- Linux findings (`e41a3de`): the test that `require_network_isolation = "yes"` is refused passed before the change, as an unknown key.
+- Environment change: the tests of what the child finds (kept names, the locale, a program that cannot start) passed before it, since `env -i` did the same. The locale test first asked a Python child, which rewrites the locale itself, and passed without the restore; it now asks `env` and fails with the restoring line of `envshim.py` removed.
+- Linux findings: the test that `require_network_isolation = "yes"` is refused passed before the change, as an unknown key.
 
-- Hashing all code (`a604079`): the three `protocol_code` refusals (an unknown key before) and the untracked-note test passed before the change. The six tests on the `locked` fixture errored in its setup then, so were not seen failing on behaviour. The three static-check and lock-add tests, moved from the deleted `test_projectcode.py`, held already.
+- Hashing all code: the three `protocol_code` refusals (an unknown key before) and the untracked-note test passed before the change. The six tests on the `locked` fixture errored in its setup then, so were not seen failing on behaviour. The three static-check and lock-add tests, moved from the deleted `test_projectcode.py`, held already.
 - Plain paths (ruled): "except links the lock already records" is read as no exception for a path of the repository, since a lock stores no link as a path (protocol files are stored by what they lead to). An artefact or script that is a link must be named by its target. Links inside an install directory are reached through `{install}`, where the manifest records them and no path is resolved.
 - Isolation: `[[tool]] prepare_network` (ruled) lets that tool's `prepare` run with the network; converters have no `prepare`. `run.json` has `network`, `prepare_network` per tool and `isolated` per kind of command (`prepare` is false if any has the network).
 - Round 18: the exit check is a module of its own (`held.py`), set for a scored run, `score`, `export` and `lock add`; pilots and `bench check --imports` have no lock to hold them to. `scoring_imports` is what importing the parsers and mappings loads. Passed before the change: the `protocol_code` case with no warning, and the declared-virtualenv test in `test_between.py`.
