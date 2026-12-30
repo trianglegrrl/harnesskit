@@ -12,6 +12,8 @@ class Artefact:
     sha256: str
     url: str = ""
     manifest: str = ""
+    # a directory whose manifest is still a placeholder
+    manifest_awaited: bool = False
 
 
 @dataclass(frozen=True)

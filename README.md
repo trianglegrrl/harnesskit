@@ -27,7 +27,9 @@ been exercised. From a checkout of the commit, without installing:
     hk lock add <analysis>                commit everything first; then commit
                                           the lock and push it
     hk lock verify <analysis> [--rehash] [--run-version-cmd]
-    hk bench run <analysis> --results <new dir> --pilot    before the lock too
+    hk bench run <analysis> --results <new dir> --pilot    before the lock too;
+                                          needs no max_no_call, so run it
+                                          to choose one
     hk bench run <analysis> --results <new dir>            the scored run
     hk bench score <analysis> --results <dir>
     hk bench export <analysis> --results <dir> --out <new dir> [--main <config>]
@@ -227,7 +229,7 @@ It ends with `n=4 exact=4` for each of three repetitions and writes `../export`.
   kind, or two sample ids of one dataset, may not differ only in case.
 - **Keys with no effect** in 0.1: `runtime`, `ranked_output`, `depths` and
   `seeds` are recorded and nothing is done with them; `bench check` warns of
-  each. `depths` and `seeds` are still required beside `derived_from`.
+  each. `depths` and `seeds` are optional.
 - **Parser**: `parser(output_path)` returns one
   `(sample id, "call" | "no-call" | "failed", call or None)` per sample.
   A parser must check that the output is complete (a footer, a final newline, a

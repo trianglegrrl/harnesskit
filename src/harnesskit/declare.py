@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from harnesskit import held
-from harnesskit.declare_checks import cross_check
+from harnesskit.declare_checks import NoLimit, cross_check
 from harnesskit.declare_model import Bench, Truth
 from harnesskit.declare_parse import parse_bench, parse_truths
 from harnesskit.declare_placeholders import Unfilled, placeholders
@@ -62,13 +62,32 @@ def load(root: Path) -> Declarations:
 
 
 def _without_the_unfilled(problems: list[str], unfilled: list[str]) -> list[str]:
-    """A sample_files still to be written is a placeholder, not also missing."""
-    open_ = {p.partition(": ")[0] for p in unfilled if ": sample_files " in p}
+    """A sample_files or a no-call limit still to be written is a placeholder,
+    not also missing."""
+    open_ = _owners(unfilled, "sample_files ")
+    limits = _owners(unfilled, "max_no_call = ")
     return [
         p
         for p in problems
         if not (": needs sample_files " in p and p.partition(": ")[0] in open_)
+        and not (isinstance(p, NoLimit) and _awaited(p, limits))
     ]
+
+
+def _owners(unfilled: list[str], key: str) -> set[str]:
+    """The tables with a placeholder under this key; its text is not searched."""
+    parts = (p.partition(": ") for p in unfilled)
+    return {owner for owner, _, rest in parts if rest.startswith(key)}
+
+
+def _awaited(problem: NoLimit, limits: set[str]) -> bool:
+    owners = (f"config {problem.config}", f"analysis {problem.analysis}")
+    return any(owner in limits for owner in owners)
+
+
+def for_a_pilot(problems: tuple[str, ...]) -> list[str]:
+    """The problems that stop an unscored run: all but a missing no-call limit."""
+    return [p for p in problems if not isinstance(p, NoLimit)]
 
 
 def parser_source(root: Path, parser: str) -> Path | None:

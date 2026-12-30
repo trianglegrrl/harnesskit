@@ -146,7 +146,8 @@ class Table:
         if sha256 and not _SHA256.fullmatch(sha256):
             self.problem("'sha256' must be 64 lower-case hex digits")
         url = self.text("url", required=False) if "url" in extra else ""
-        return Artefact(path=path, sha256=sha256, url=url, manifest=manifest)
+        awaited = is_placeholder(self.data.get("manifest"))
+        return Artefact(path, sha256, url, manifest, manifest_awaited=awaited)
 
     def artefact(self, required: bool = True, url: bool = False) -> Artefact | None:
         value = self._get("artefact", required)

@@ -84,6 +84,11 @@ def _bench_run(args: argparse.Namespace) -> int:
         print(f"ignored by git, not checked: {', '.join(summary.ignored)}")
     for config, count in summary.stochastic.items():
         print(f"{config}: {count} sample(s) differ between repetitions")
+    if summary.no_limit:
+        print(
+            "no max_no_call is declared: no run is flagged for no-calls "
+            f"({', '.join(summary.no_limit)})"
+        )
     tail = ""
     if summary.unreadable:
         tail = f", {summary.unreadable} could not read their input"

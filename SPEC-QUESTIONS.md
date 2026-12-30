@@ -34,7 +34,7 @@ Choices made while building 0.1: what was unclear, what was chosen, why.
 
 - Primaries (ruled): at least one per (tool, input, analysis) and at most one per tree within it. Triples with no config are not reported.
 - `adapted_from` and `derived_from` must name a declared tree and dataset. Why: the export needs both files of an adaptation; a misspelt name would declare nothing.
-- `max_no_call` must be set on the config or every analysis it lists. An unset `max_failed` means none may fail. Both may be analysis defaults (section 4).
+- `max_no_call` must be set on the config or every analysis it lists (since 0.2, not for a pilot). An unset `max_failed` means none may fail. Both may be analysis defaults (section 4).
 - `tree`, `threads` and `repetitions` are required on every config. `values` keys are free.
 
 ## Draft 3.2
@@ -96,7 +96,7 @@ Choices made while building 0.1: what was unclear, what was chosen, why.
 
 ## Pilots
 
-- A pilot on a non-pilot dataset keeps counts by status, applies `max_no_call` and `max_failed`, and flags; it discards the calls. Its failure reasons may name samples that are missing or repeated. An unknown sample id is counted, not printed: a parser with its columns swapped would put calls there.
+- A pilot on a non-pilot dataset keeps counts by status, applies `max_no_call` and `max_failed`, and flags; it discards the calls. Since 0.2 a pilot runs with no `max_no_call` declared and then flags nothing for no-calls: it is the run the limit is chosen from. Its failure reasons may name samples that are missing or repeated. An unknown sample id is counted, not printed: a parser with its columns swapped would put calls there.
 
 ## Scored runs
 

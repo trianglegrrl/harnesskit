@@ -52,8 +52,6 @@ BROKEN = {
     ],
     "derived-dataset-incomplete": [
         "dataset cohort-thin: 'made_by' is required",
-        "dataset cohort-thin: 'depths' is required",
-        "dataset cohort-thin: 'seeds' is required",
     ],
     "derived-from-undeclared": ["dataset cohort-thin: dataset 'cohort-9' is not declared"],
     "adapted-tree-no-differences": [

@@ -81,7 +81,7 @@ The other tables:
 | `[[tool]]`, `status = "run"` | `id`, `status`, `artefact`, `terms`, `settings_source`, `timeout_s`, `parser` | `subject`, `version`, `version_cmd`, `invocation`, `stochastic`, `prepare`, `run`, `output`, `wrapper`, `resources`, `cwd`, `cannot_read_exit`, `env_pass`, `prepare_network`, `terms_state`, `runtime`, `ranked_output` |
 | `[[tool]]`, `status = "excluded"` | `id`, `status`, `reason` | the keys of a tool that runs; `subject` may only be false |
 | `[[converter]]` | `id`, `artefact`, `terms`, `settings_source`, `run` | `runtime`, `version_cmd`, `timeout_s`, `resources`, `terms_state` |
-| `[[dataset]]` | `id`, `manifest`, `samples` | `public` and `pilot_only` (both default false), `pairs`, `made_by`, `depths`, `seeds`, `derived_from` (which makes the last three required) |
+| `[[dataset]]` | `id`, `manifest`, `samples` | `public` and `pilot_only` (both default false), `pairs`, `made_by`, `depths`, `seeds`, `derived_from` (which makes `made_by` required) |
 | `[[input]]` | `id`, `dataset`, `tools`, `format`, `made_by`, `manifest` | `sample_files`, `from_input` |
 | `[[config]]` | `id`, `analysis`, `tool`, `input`, `tree`, `threads`, `repetitions`, `primary` | `values`, `prepare`, `cpus`, `max_no_call`, `max_failed` |
 
@@ -146,7 +146,8 @@ there is nothing to check (Q: Export).
 
 A string that is empty or begins with `TODO`, or an empty list where a value is
 required, is a placeholder. An empty `shares_reason` or `pairs` of a truth is
-not one. `bench check` lists placeholders, `lock add` and a scored run refuse
+not one. A directory artefact whose `manifest` is a placeholder is still read
+as a directory, so the files a command names under it are not also reported. `bench check` lists placeholders, `lock add` and a scored run refuse
 them, and a pilot refuses those in what it would use.
 
 ### `hk bench check`
@@ -161,7 +162,8 @@ reports, among the rules above:
   is excluded or is not among its input's `tools`;
 - per (tool, input, analysis) with a config, no primary config, or two on one
   tree (Q: Declarations);
-- a config with no `max_no_call` on itself or its analysis;
+- a config with no `max_no_call` on itself or its analysis (where the limit is
+  a placeholder, the placeholder alone is listed);
 - a per-sample tool's input without `sample_files`;
 - a scoring tree without `mapping`;
 - a named file that does not exist: dataset, input and artefact manifests,
@@ -382,6 +384,11 @@ A per-sample tool is given the file `sample_files` names for each sample
 status, counts, flags, time and memory, and discards calls and outputs. A pilot
 is marked and is never scored or exported. `pilot_only` does not stop a scored
 run on that dataset.
+
+A pilot runs without a `max_no_call`, since it is where the limit is chosen:
+a config with none is not flagged for no-calls, `bench run` says so and prints
+each run's no-call share, and `run.json` lists those configs as
+`no_call_limit_missing`. `max_failed` applies as always.
 
 ### Results
 

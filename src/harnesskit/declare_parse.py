@@ -147,8 +147,8 @@ def _dataset(table: Table) -> model.Dataset:
         pairs=table.text("pairs", required=False),
         derived_from=source,
         made_by=table.strings("made_by", required=derived),
-        depths=table.numbers("depths", whole=False, required=derived),
-        seeds=table.numbers("seeds", whole=True, required=derived),
+        depths=table.numbers("depths", whole=False, required=False),
+        seeds=table.numbers("seeds", whole=True, required=False),
     )
 
 
