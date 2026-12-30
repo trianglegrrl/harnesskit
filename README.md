@@ -310,6 +310,11 @@ It ends with `n=4 exact=4` for each of three repetitions and writes `../export`.
   one side placed and the other did not. Declining a sample therefore neither
   helps nor hurts `detail`: guard on `no-call` to judge it. The `detail` of a
   single configuration in `accuracy.tsv` is over all it placed.
+- A comparison on `conflicts` or `pair-conflicts` needs a unit that both sides
+  placed on the scoring tree. Where there is none it reads "cannot be
+  evaluated", and so does the criterion unless another comparison is not met:
+  a tool with nothing placed has no conflicts, which is neither a win nor a
+  loss. `by_competitor` gives the verdict against each tool alone.
 - What `prepare` installs is hashed after it is made and recorded, not locked
   beforehand. `export.json` carries each run's `install_sha256` and the
   platform (operating system, kernel release, machine architecture; no

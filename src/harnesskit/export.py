@@ -279,6 +279,7 @@ def _document(
         "secondary": secondary,
         "criteria": criteria.evaluate(scored, per_config),
         "truths": report["truths"],
+        "shuffle_check": report["shuffle_check"],
         "relation_changes": report["relation_changes"],
         "disagreement": report["disagreement"],
         "excluded": [

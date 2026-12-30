@@ -23,7 +23,7 @@ RULE = Criterion(
 WORDED = "not shown worse (p = {}, n = {})"
 
 
-def judged(groups, rule=RULE):
+def judged(groups, rule=RULE, kind="independent-data"):
     """The criterion's entry for (subject, rival, samples) groups of relations."""
     units = {"subject": {}, "rival": {}}
     for subject, rival, count in groups:
@@ -31,7 +31,7 @@ def judged(groups, rule=RULE):
             key = f"S{len(units['subject'])}"
             units["subject"][key], units["rival"][key] = Unit(subject), Unit(rival)
     cells = tuple(
-        Cell(config, config, "lab", "independent-data", "pt", 1, units[config])
+        Cell(config, config, "lab", kind, "pt", 1, units[config])
         for config in units
     )
     analysis = SimpleNamespace(criterion=(rule,))

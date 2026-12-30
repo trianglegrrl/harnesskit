@@ -173,6 +173,14 @@ reports, among the rules above:
 
 A launcher not found on `PATH` is a warning, as is each key with no effect.
 
+A criterion that could never be given a verdict is a warning too: no declared
+truth yields its measure, or a guard's, for both configurations of a
+comparison, or the subject has no single primary to set against another
+tool's. A truth reaches a config through its `dataset`, or through
+`config_pairs` for a self-consistency truth (the reduced config). Time and
+memory need no truth. `bench check` does not read the method log, so it looks
+at every declared truth; `lock add` looks at those the log names (section 8).
+
 Ids become file names, so the id of every tool, config, tree, dataset, input,
 truth, converter and analysis, and every sample id in a dataset's `samples`
 file, is 1 to 100 of letters, digits, `.`, `_` and `-`, not starting with `.`
@@ -537,6 +545,12 @@ For an analysis with `scoring_trees` it also refuses what scoring would refuse
 in the declaration: a truth that does not fit (section 9), no truth named in
 the method log, or no `canary_conflict_floor` (Q: Export).
 
+It refuses a criterion that could never be given a verdict on the truths the
+method log names (section 2, `hk bench check`), for any analysis.
+`lock add --subject` does not make this check: the protocol is the one already
+locked, and a project locked before the check must still be able to follow a
+change to its subject.
+
 It warns of each file scoring imports that is in the subject hash, since a new
 subject version can change how calls are parsed.
 
@@ -640,7 +654,10 @@ Before any relation is computed:
   or partner's call and turns that list by half, so it is repeatable (Q:
   Scoring).
 
-`hk bench score` prints the counts and writes nothing.
+`hk bench score` prints the counts and writes nothing. For each truth and
+scoring tree it also prints what the shuffle showed, and the export carries it
+as `shuffle_check`: the conflict share, the conflicts and the units compared,
+and the floor.
 
 ## 10. Export (`hk bench export`)
 
@@ -692,7 +709,7 @@ directory's name, the run's start and the other scored results of the same
 hashes in its parent directory; the lock, its commit, `head` and the two
 hashes; `changed_since_lock`; per config, its platform (operating system,
 kernel release, architecture) and each run's `install_sha256`; the network
-states, and per run `isolation`: its `isolated` map and `prepare_network`; launchers; artefact hashes; the criteria; each truth with what it is
+states, and per run `isolation`: its `isolated` map and `prepare_network`; launchers; artefact hashes; the criteria; `shuffle_check`; each truth with what it is
 reported as, `cannot_show`, `labels_made_by`, `shares` and `shares_reason`;
 relation changes and disagreement between repetitions; excluded tools with
 reasons; `not_run`; adapted trees with the text of `differences` or
@@ -741,6 +758,18 @@ A guard observed worse that passes on its test is appended to `met` or
 
 A criterion on `detail` compares both means over the units both sides placed,
 and reports `n`, `a_only_placed` and `b_only_placed` (Q: Export).
+
+A conflict takes two placed calls. A comparison on `conflicts` or
+`pair-conflicts` in which no unit was placed by both sides cannot be
+evaluated: a tool with nothing placed has no conflicts, and that is neither a
+win nor a loss for the other side. The other counted measures are compared as
+before, since there the unplaced units are what is counted. Every counted
+comparison reports `a_placed`, `b_placed` and `both_placed` beside `n`. No
+share of placed units is required: one unit placed by both is compared.
+
+Each criterion also carries `by_competitor`, the verdict against each `b`
+alone, so that one comparison that cannot be evaluated does not hide what was
+found against the others. The terminal shows them when there is more than one.
 
 ## 11. Method log (`hk log check`)
 
@@ -830,6 +859,11 @@ The limits as `README.md` states them, word for word.
   one side placed and the other did not. Declining a sample therefore neither
   helps nor hurts `detail`: guard on `no-call` to judge it. The `detail` of a
   single configuration in `accuracy.tsv` is over all it placed.
+- A comparison on `conflicts` or `pair-conflicts` needs a unit that both sides
+  placed on the scoring tree. Where there is none it reads "cannot be
+  evaluated", and so does the criterion unless another comparison is not met:
+  a tool with nothing placed has no conflicts, which is neither a win nor a
+  loss. `by_competitor` gives the verdict against each tool alone.
 - What `prepare` installs is hashed after it is made and recorded, not locked
   beforehand. `export.json` carries each run's `install_sha256` and the
   platform (operating system, kernel release, machine architecture; no
