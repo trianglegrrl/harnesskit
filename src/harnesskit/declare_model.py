@@ -185,6 +185,9 @@ class Bench:
     strict_tree: bool = False
     # directories whose tracked code is the protocol's; other code is the subject's
     protocol_code: tuple[str, ...] = ("harness",)
+    # files and directories whose tracked code is in neither hash: no part of
+    # the subject, and refused to scoring
+    not_subject_code: tuple[str, ...] = ()
 
     @property
     def subject(self) -> Tool | None:
