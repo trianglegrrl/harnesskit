@@ -71,7 +71,7 @@ table is a problem, so a misspelt key cannot declare nothing.
 | `not_subject_code` | files and directories whose tracked code is no part of the subject: in neither hash (section 8) |
 | `require_network_isolation` | refuse to run or export without it |
 | `scoring_code_frozen` | refuse a lock when scoring imports code in the subject hash |
-| `strict_tree` | refuse an export when a file in neither hash changed after the lock |
+| `strict_tree` | refuse an export when a file in neither hash changed after the lock, other than code left out by `not_subject_code` |
 
 The other tables:
 
@@ -530,11 +530,14 @@ of its artefact, and `repository_code`: every other tracked file of those four
 suffixes anywhere in the repository. So every tracked importable file is in one
 of the two hashes (Q: From the branch review), unless the project lists it:
 
-`[project] not_subject_code` names files and directories, inside the project
-and present, whose tracked code is no part of the subject: a test tree, or the
+`[project] not_subject_code` names files and directories inside the project
+whose tracked code is no part of the subject: a test tree, or the
 whole source tree where the subject is a released package and not the
 checkout. That code is in neither hash, so adding or changing it leaves a lock
-standing. What the protocol holds stays held though listed. The lock names the
+standing, and so does deleting it. `lock add` refuses a listed path that
+matches no tracked code file; `lock add --subject` does not look. What the
+protocol holds stays held though listed, a declared artefact or resource
+included, and is not named as left out. The lock names the
 paths and the files left out, as `not_subject_code`, outside both hashes. The
 list is in `bench.toml`, so changing it is a protocol change. Scoring may not
 import a file left out: `lock add`, a scored run, `score` and `export` refuse a
@@ -702,7 +705,8 @@ writes nothing, when:
   flagged;
 - the lock does not verify with every data file and artefact rehashed;
 - the run's lock commit is not in the repository;
-- `strict_tree` is set and a tracked file in neither hash has changed;
+- `strict_tree` is set and a tracked file in neither hash has changed, other
+  than code left out by `not_subject_code`;
 - a truth and tree with units had no shuffle canary;
 - the runs of one config differ in platform or `install_sha256`;
 - `--main` names a config that is absent or secondary;
@@ -901,7 +905,7 @@ The limits as `README.md` states them, word for word.
   lock the run was made under
   and are in neither hash, at the start of the run and at export, and
   `hk bench export` warns of them. `[project] strict_tree = true` refuses the
-  export instead. An untracked or ignored data file is not listed.
+  export instead, other than for code left out by `not_subject_code`. An untracked or ignored data file is not listed.
 - Launchers are recognised by name and found on PATH. `bench check`
   warns of one this machine lacks; a run that needs it is refused. `run.json` records the
   path and sha256 of each; they are not locked.
@@ -926,8 +930,9 @@ The limits as `README.md` states them, word for word.
 - Code listed in `[project] not_subject_code` is in neither hash: the lock
   names it and nothing checks it. Use it for code that cannot shape a result,
   such as tests, or the checkout's own source where the subject is a released
-  package. A parser or mapping that imports such a file is refused; a wrapper
-  that starts one is not seen, like anything else a wrapper starts. A changed
+  package. A parser or mapping that imports such a file is refused; one that
+  runs such a file by path is not seen, nor is a wrapper that starts one, like
+  anything else a wrapper starts. A changed
   file of this kind is listed in `changed_since_lock`.
 - Only those Python files are covered this way. Other code a parser loads or
   runs (a shared library under another name, a data file it executes) is

@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import datetime
 import json
+import os
 import re
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -23,7 +24,8 @@ from harnesskit import (
     install,
 )
 from harnesskit import methodlog
-from harnesskit import lockcompare, pairing, protocol, repocode, truthsets
+from harnesskit import lockcompare, pairing, protocol, repocode, sincelock
+from harnesskit import truthsets
 from harnesskit import measure
 from harnesskit.cleantree import LOCK_DIR
 from harnesskit.declare_model import Analysis, Bench
@@ -342,7 +344,14 @@ def add(root: Path, name: str, subject_only: bool = False) -> Path:
             sequence = _next_sequence(root, name, analysis, asked)
             entries = _log_entries(root, analysis, sequence)
         parts, subject, imports, left = _build(root, declared, previous)
-        listed = declare.load(root).bench.not_subject_code
+        bench = declare.load(root).bench
+        listed = bench.not_subject_code
+        # a subject lock keeps the list it was given: a path may be gone by now
+        if not subject_only and (none := repocode.unmatched(root, bench)):
+            raise LockError(
+                f"not_subject_code: {none[0]} matches no tracked code file, so it "
+                "would leave nothing out"
+            )
     record = {
         "format": 1,
         "analysis": analysis,
@@ -354,6 +363,8 @@ def add(root: Path, name: str, subject_only: bool = False) -> Path:
         "scoring_imports": imports,
     }
     if listed:  # outside both hashes: the names say what no hash holds
+        held = sincelock.locked_digests(root, bench, record)  # artefacts too
+        left = [n for n in left if os.path.normpath(root / n) not in held]
         record["not_subject_code"] = {"paths": list(listed), "files": left}
     path = root / _rel(analysis, sequence)
     path.parent.mkdir(parents=True, exist_ok=True)

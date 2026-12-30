@@ -7,7 +7,7 @@ import pytest
 from test_code_hashes import locked_record, verify, write
 from test_runner import commit_lock_push, edit, fresh, go, plain, use  # noqa: F401
 
-from harnesskit import cli, declare, export, lock, protocol
+from harnesskit import cli, declare, export, lock, protocol, score
 
 REMOTE = 'remote = "origin"'
 KEY = '\nnot_subject_code = ["tests", "docs/conf.py"]'
@@ -108,16 +108,85 @@ def test_code_the_protocol_holds_stays_held_though_listed(fresh):
     assert verify(repo.root).changes == ("protocol: harness/rules.py",)
 
 
-def test_broken_a_listed_path_must_be_inside_the_project_and_exist(plain):
+def test_broken_a_listed_path_must_be_inside_the_project(plain):
     root = plain()
     use(root, "not-subject-code-outside")
     assert declare.check(root) == [
         "bench.toml: project: 'not_subject_code' must list paths inside the project",
     ]
     edit(root, '["../elsewhere", "/abs", "nowhere"]', '["nowhere"]')
-    assert declare.check(root) == [
-        "bench.toml: project: not_subject_code: nowhere does not exist",
-    ]
+    assert declare.check(root) == []  # what it matches is the lock's to say
+
+
+@pytest.mark.parametrize("path", ["nowhere", "Tests", "docs"])
+def test_broken_a_listed_path_that_matches_no_tracked_code_is_refused_at_the_lock(
+    fresh, path
+):
+    """Misspelt, in the wrong case, or with no code below it: the key would do
+    nothing, and nothing would say so."""
+    repo = fresh
+    write(repo.root, "tests/test_thing.py", "X = 1\n")
+    write(repo.root, "docs/notes.txt", "a note\n")
+    edit(repo.root, REMOTE, REMOTE + f'\nnot_subject_code = ["tests", "{path}"]')
+    repo.commit("project")
+    said = f"not_subject_code: {path} matches no tracked code file"
+    with pytest.raises(lock.LockError, match=said):
+        lock.add(repo.root, "speed")
+
+
+def test_deleting_a_listed_path_after_the_run_leaves_the_results_standing(benched):
+    def prepare(root):
+        write(root, "tests/test_thing.py", "X = 1\n")
+        write(root, "docs/conf.py", "X = 1\n")
+        edit(root, REMOTE, REMOTE + '\nnot_subject_code = ["docs/conf.py", "tests"]')
+
+    repo, results = benched(prepare=prepare)
+    repo.git("rm", "-q", "docs/conf.py")
+    repo.commit("no docs")
+    assert verify(repo.root, "accuracy").changes == ()
+    document = export.export(repo.root, "accuracy", results)
+    assert document["changed_since_lock"] == ["docs/conf.py"]
+    following = lock.add(repo.root, "accuracy", subject_only=True)
+    assert following.name == "accuracy.2.json"
+
+
+def test_a_declared_artefact_below_a_listed_directory_is_not_named_as_left_out(
+    benched,
+):
+    """Its digest is in the protocol hash, so the lock may not call it unheld."""
+
+    def prepare(root):
+        write(root, "tools/notes.py", "X = 1\n")
+        edit(root, REMOTE, REMOTE + '\nnot_subject_code = ["tools"]')
+
+    repo, _ = benched(prepare=prepare)
+    record = locked_record(repo.root)
+    assert "converter caller" in record["protocol"]["competitor_artefacts"]
+    assert record["not_subject_code"]["files"] == ["tools/notes.py"]
+
+
+LAZY = (
+    "def tree(path: Path):\n"
+    "    from scripts.rules import A  # noqa: F401\n"
+)
+
+
+def test_broken_score_refuses_a_mapping_that_imports_left_out_code_when_called(
+    benched,
+):
+    """`lock add` loads the mapping and cannot see an import inside a function."""
+
+    def prepare(root):
+        write(root, "scripts/rules.py", "A = 1\n")
+        mapping = root / "mapping.py"
+        text = mapping.read_text("utf-8")
+        assert "def tree(path: Path):\n" in text
+        mapping.write_text(text.replace("def tree(path: Path):\n", LAZY), "utf-8")
+        edit(root, REMOTE, REMOTE + '\nnot_subject_code = ["scripts"]')
+
+    repo, results = benched(prepare=prepare)
+    with pytest.raises(Exception, match="scripts/rules.py.*neither hash"):
+        score.score(repo.root, "accuracy", results)
 
 
 def test_strict_tree_does_not_refuse_a_change_to_listed_code(benched):

@@ -330,7 +330,7 @@ It ends with `n=4 exact=4` for each of three repetitions and writes `../export`.
   lock the run was made under
   and are in neither hash, at the start of the run and at export, and
   `hk bench export` warns of them. `[project] strict_tree = true` refuses the
-  export instead. An untracked or ignored data file is not listed.
+  export instead, other than for code left out by `not_subject_code`. An untracked or ignored data file is not listed.
 - Launchers are recognised by name and found on PATH. `bench check`
   warns of one this machine lacks; a run that needs it is refused. `run.json` records the
   path and sha256 of each; they are not locked.
@@ -355,8 +355,9 @@ It ends with `n=4 exact=4` for each of three repetitions and writes `../export`.
 - Code listed in `[project] not_subject_code` is in neither hash: the lock
   names it and nothing checks it. Use it for code that cannot shape a result,
   such as tests, or the checkout's own source where the subject is a released
-  package. A parser or mapping that imports such a file is refused; a wrapper
-  that starts one is not seen, like anything else a wrapper starts. A changed
+  package. A parser or mapping that imports such a file is refused; one that
+  runs such a file by path is not seen, nor is a wrapper that starts one, like
+  anything else a wrapper starts. A changed
   file of this kind is listed in `changed_since_lock`.
 - Only those Python files are covered this way. Other code a parser loads or
   runs (a shared library under another name, a data file it executes) is

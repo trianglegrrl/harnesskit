@@ -49,7 +49,7 @@ def _by_manifest(manifest: Path, folder: Path, digest: str) -> Iterator[tuple]:
             yield folder / entry.path, entry.sha256
 
 
-def _locked_digests(root: Path, bench: Bench, record: dict) -> dict[str, set[str]]:
+def locked_digests(root: Path, bench: Bench, record: dict) -> dict[str, set[str]]:
     """Path to the sha256 the lock holds for it, directly or by a manifest."""
     files = record["protocol"]["files"]
     pairs = [(root / rel, digest) for rel, digest in files.items()]
@@ -91,7 +91,7 @@ def names(root: Path, record: dict, commit: str, bench: Bench) -> list[str]:
     top = gitrepo.top(root)
     if top is None:
         raise gitrepo.GitError(f"{root}: not a git repository")
-    digests = _locked_digests(root, bench, record)
+    digests = locked_digests(root, bench, record)
     # bench.toml is hashed as data, without the subject's own keys
     bench_file = str(root / declare.BENCH_PATH)
     data = {declare.BENCH_PATH: digests.pop(bench_file, {""}).pop()}

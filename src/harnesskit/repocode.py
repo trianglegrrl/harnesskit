@@ -71,6 +71,17 @@ def subject_code(root: Path, bench: Bench, held: Container[str]) -> dict[str, st
     return _hashes(root, names)
 
 
+def unmatched(root: Path, bench: Bench) -> list[str]:
+    """The listed paths that match no tracked code file: misspelt, in the wrong
+    case, or with no code below. Such a path would leave nothing out."""
+    names = tracked(root)
+    return [
+        path
+        for path in bench.not_subject_code
+        if not any(templates.within(name, (path,)) for name in names)
+    ]
+
+
 def left_out(root: Path, bench: Bench, held: Container[str]) -> list[str]:
     """The tracked code in neither hash: listed, and not held by the protocol."""
     return [n for n in tracked(root) if is_left_out(bench, n, held)]
