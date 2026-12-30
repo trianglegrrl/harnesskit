@@ -21,19 +21,35 @@ def yields(measure: str, kind: str) -> bool:
     return True
 
 
+def no_primary(variant: str | None) -> str:
+    """Why a comparison has no `a`; a named variant is named."""
+    if not variant:
+        return NO_PRIMARY
+    return f"no single primary of the subject's variant {variant} to compare with"
+
+
 def subject_for(
     own: Iterable[Config], subject: str, dataset_of: Callable, other: Config
-) -> Config | None:
-    """The subject's primary on the same dataset: same input, else same tree,
-    else the only one there is."""
+) -> list[tuple[str, Config | None]]:
+    """For each variant of the subject, its primary on the dataset of `other`:
+    same input, else same tree, else the only one there is. A variant with a
+    primary anywhere among `own` is owed one there: None where it has no
+    single one. A subject with no primary at all is one unnamed variant with
+    none."""
     dataset = dataset_of(other)
-    found = [
-        c for c in own if c.tool == subject and c.primary and dataset_of(c) == dataset
-    ]
-    for key in ("input", "tree"):
-        if narrowed := [c for c in found if getattr(c, key) == getattr(other, key)]:
-            found = narrowed
-    return found[0] if len(found) == 1 else None
+    variants: dict[str, list[Config]] = {}
+    for config in own:
+        if config.tool == subject and config.primary:
+            here = variants.setdefault(config.variant, [])
+            if dataset_of(config) == dataset:
+                here.append(config)
+    chosen: list[tuple[str, Config | None]] = []
+    for variant, found in variants.items():
+        for key in ("input", "tree"):
+            if narrowed := [c for c in found if getattr(c, key) == getattr(other, key)]:
+                found = narrowed
+        chosen.append((variant, found[0] if len(found) == 1 else None))
+    return chosen or [("", None)]
 
 
 def sides(
@@ -42,18 +58,20 @@ def sides(
     own: Iterable[Config],
     others: Iterable[Config],
     dataset_of: Callable,
-) -> Iterator[tuple[str | None, str]]:
-    """(a, b) for each comparison; a is None where the subject has no single
-    primary to set against b. `own` holds the configs the subject's side is
-    taken from, `others` those it is compared with."""
+) -> Iterator[tuple[str | None, str | None, str]]:
+    """(variant, a, b) for each comparison: each variant of the subject against
+    each other primary; a is None where that variant has no single primary to
+    set against b. A criterion that names its two configs has no variant
+    (None). `own` holds the configs the subject's side is taken from, `others`
+    those it is compared with."""
     if rule.compare == "config-vs-config":
-        yield rule.a, rule.b
+        yield None, rule.a, rule.b
         return
     own = tuple(own)
     for other in others:
         if other.primary and other.tool != subject:
-            found = subject_for(own, subject, dataset_of, other)
-            yield found.id if found else None, other.id
+            for variant, found in subject_for(own, subject, dataset_of, other):
+                yield variant, found.id if found else None, other.id
 
 
 def _truths_of(
@@ -105,7 +123,7 @@ _EVERY = -1  # stands for every pair of the criterion
 
 def _of_criterion(
     rule: Criterion,
-    pairs: list[tuple[str | None, str]],
+    pairs: list[tuple[str | None, str | None, str]],
     scored_on: dict[str, set[tuple[str, str]]],
     scores: bool,
     which: str,
@@ -115,16 +133,16 @@ def _of_criterion(
     if not pairs:
         yield rule.measure, NO_RIVAL, _EVERY
         return
-    for index, (a, b) in enumerate(pairs):
+    for index, (variant, a, b) in enumerate(pairs):
         if a is None:
-            yield rule.measure, f"{NO_PRIMARY} {b}", index
+            yield rule.measure, f"{no_primary(variant)} {b}", index
     for measure in dict.fromkeys((rule.measure, *rule.guard)):
         if measure in FIGURES:
             continue
         if not scores:
             yield measure, NOTHING_SCORED, _EVERY
             continue
-        for index, (a, b) in enumerate(pairs):
+        for index, (_, a, b) in enumerate(pairs):
             if a is None or a not in scored_on or b not in scored_on:
                 continue
             both = scored_on[a] & scored_on[b]

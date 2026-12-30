@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from harnesskit import declare_model as model
-from harnesskit import environment
+from harnesskit import environment, ids
 from harnesskit import launchers as launchers_known
 from harnesskit import declare_parse32 as more
 from harnesskit.declare_read import Table, rows
@@ -168,7 +168,11 @@ def _input(table: Table) -> model.Input:
 
 def _config(table: Table) -> model.Config:
     table.only(*more.keys(model.Config))
+    variant = table.text("variant", required=False)
+    if variant and not more.is_placeholder(variant) and (wrong := ids.problem(variant)):
+        table.problem(f"'variant': {wrong}")
     return model.Config(
+        variant=variant,
         id=table.text("id"),
         analysis=table.strings("analysis", required=True),
         tool=table.text("tool"),

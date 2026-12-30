@@ -24,7 +24,8 @@ def choice(table: Table, key: str, choices: tuple[str, ...], required: bool) -> 
     value = table.text(key, required=required)
     if value and value not in choices:
         *first, last = (f"'{choice}'" for choice in choices)
-        table.problem(f"'{key}' must be {', '.join(first)} or {last}")
+        named = f"{', '.join(first)} or {last}" if first else last
+        table.problem(f"'{key}' must be {named}")
     return value
 
 
@@ -34,11 +35,17 @@ def terms_state(table: Table) -> str:
 
 def _rule(table: Table) -> dict[str, object]:
     """The rule and the numbers it and the test need."""
-    rule = choice(table, "rule", ("not-worse", "within-margin"), True)
-    test = choice(table, "test", ("mcnemar-exact",), False)
+    rule = choice(table, "rule", ("not-worse", "within-margin", "better"), True)
+    better = rule == "better"
+    test = choice(table, "test", ("mcnemar-exact",), better)
     margin = table.number("margin", required=rule == "within-margin", below=None)
-    alpha = table.number("alpha", required=bool(test), below=1)
-    return {"rule": rule, "test": test, "margin": margin, "alpha": alpha}
+    alpha = table.number("alpha", required=bool(test) or better, below=1)
+    # several tests of one criterion are corrected together, and it says how
+    correction = choice(table, "correction", ("holm",), better)
+    if correction and rule and not better:
+        table.problem("'correction' is only for the rule 'better'")
+    found = {"rule": rule, "test": test, "margin": margin, "alpha": alpha}
+    return found | {"correction": correction}
 
 
 def criterion(table: Table) -> model.Criterion:
@@ -51,6 +58,12 @@ def criterion(table: Table) -> model.Criterion:
         if name not in MEASURES:
             table.problem(f"'guard' names unknown measure '{name}'")
     rules = _rule(table)
+    if rules["rule"] == "better" and measure and measure in guard:
+        # better already means not worse, and its tests are counted by measure
+        table.problem(
+            "'guard' may not name the criterion's own measure where the rule "
+            "is 'better'"
+        )
     if rules["test"] and measure and measure not in PAIRED:
         table.problem(f"'test' needs a measure counted per sample, not {measure}")
     return model.Criterion(

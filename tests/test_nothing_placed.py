@@ -97,7 +97,9 @@ def versus_each(rivals):
         for name in names
     )
     configs = tuple(
-        SimpleNamespace(id=name, tool=name, primary=True, input="in", tree="pt")
+        SimpleNamespace(
+            id=name, tool=name, primary=True, input="in", tree="pt", variant=""
+        )
         for name in names
     )
     bench = SimpleNamespace(subject=SimpleNamespace(id="subject"))

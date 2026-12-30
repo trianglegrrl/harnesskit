@@ -84,7 +84,7 @@ The other tables:
 | `[[converter]]` | `id`, `artefact`, `terms`, `settings_source`, `run` | `runtime`, `version_cmd`, `timeout_s`, `resources`, `terms_state` |
 | `[[dataset]]` | `id`, `manifest`, `samples` | `public` and `pilot_only` (both default false), `pairs`, `made_by`, `depths`, `seeds`, `derived_from` (which makes `made_by` required) |
 | `[[input]]` | `id`, `dataset`, `tools`, `format`, `made_by`, `manifest` | `sample_files`, `from_input` |
-| `[[config]]` | `id`, `analysis`, `tool`, `input`, `tree`, `threads`, `repetitions`, `primary` | `values`, `prepare`, `cpus`, `max_no_call`, `max_failed` |
+| `[[config]]` | `id`, `analysis`, `tool`, `input`, `tree`, `threads`, `repetitions`, `primary` | `values`, `prepare`, `cpus`, `max_no_call`, `max_failed`, `variant` |
 
 `invocation` is `batch` (default) or `per-sample`; `output` is `file`
 (default), `directory` or `stdout`. A tool may not have an `env` table. A tool
@@ -118,14 +118,25 @@ itself is refused.
     [[analysis.<id>.criterion]]
     measure = "pair-conflicts"
     compare = "subject-vs-each"   # or "config-vs-config", with a and b
-    rule    = "not-worse"         # or "within-margin", with margin
+    rule    = "not-worse"         # or "within-margin", with margin; or "better"
     test    = "mcnemar-exact"     # optional; needs alpha
     alpha   = 0.05
     guard   = ["no-call"]         # optional
+    correction = "holm"           # with "better", which also needs test and alpha
 
 Measures are `pair-conflicts`, `conflicts`, `exact`, `no-call`, `unplaceable`,
 `failed` (counted per sample or pair, so they may take a `test`), `detail`,
 `wall_s`, `cpu_s` and `peak_mb`. `a` and `b` must be configs of the analysis.
+
+### Variants
+
+A tool with more than one way of running, two engines say, gives each a name:
+`variant = "<name>"` on its configs. Each variant has its own primary config,
+is compared in its own right and gets its own verdict (section 10). A config
+without the key is of the tool's unnamed variant, so a project that names
+none is read as before. A way of running that should not come under the pass
+marks stays a config that is not primary. Any tool may have variants; each
+primary of another tool is compared as a rival of its own.
 
 ### `truth.toml`
 
@@ -163,8 +174,8 @@ reports, among the rules above:
   `version` nor `version_cmd`;
 - an id declared twice; a name that names nothing declared; a config whose tool
   is excluded or is not among its input's `tools`;
-- per (tool, input, analysis) with a config, no primary config, or two on one
-  tree (Q: Declarations);
+- per (tool, variant, input, analysis) with a config, no primary config, or two
+  on one tree (Q: Declarations); a `variant` that is not a plain name;
 - a config with no `max_no_call` on itself or its analysis (where the limit is
   a placeholder, the placeholder alone is listed);
 - a per-sample tool's input without `sample_files`;
@@ -773,15 +784,44 @@ The terminal shows each verdict, the `not_run` tools, and warnings for
 A criterion is judged on every truth that yields its measure
 (`pair-conflicts` from consistency kinds; `conflicts` and `exact` from the
 others; the rest from any), per truth, tree and repetition. Fewer repetitions
-of `b` are used again in turn. `subject-vs-each` compares the subject's primary
-with each other tool's primary, on the same dataset: the same input, else the
-same tree, else the only one. `exact` and `detail` are better higher, the rest
+of `b` are used again in turn. `subject-vs-each` compares the primary of each
+variant of the subject with each other tool's primary, on the same dataset:
+the same input, else the same tree, else the only one. A variant with a
+primary anywhere in the analysis is owed that comparison against every such
+rival: where it has no single primary on the rival's dataset, the comparison
+cannot be evaluated and names the variant, so a variant run on fewer datasets
+than the rivals belongs in an analysis of its own. `exact` and `detail` are better higher, the rest
 lower. Times and memory are compared as medians per config, of the runs alone.
 
 `not-worse` requires `a` to be no worse than `b`; with a test, it fails only
 when `a` is observed worse and p < alpha. `within-margin` is relative to `b`:
 `a <= b * (1 + margin)`, or `a >= b * (1 - margin)` where higher is better.
 Each guard must also be not worse, with the same test where it is a count.
+
+`better` requires `a` to be observed better than `b` and the test to say so.
+A criterion often holds several such tests, one per variant, rival, truth and
+tree, and the more there are the likelier one passes by chance; so they are
+judged together by Holm's method (Holm 1979, Scand. J. Statist. 6:65), which
+the criterion must name: `correction = "holm"`. With m tests, the smallest p
+must be at most alpha / m, the next at most alpha / (m - 1), and so on; from
+the first that is not, none is met. The m tests are the comparisons on the
+criterion's own measure: each variant, `a`, `b`, truth and tree once.
+Repetitions are one test, taken at their largest p, and not better where any
+repetition was not observed better. Where one repetition could not be tested
+and the others could still pass, the comparison cannot be evaluated
+("another repetition could not be tested"). A comparison that could not be
+made at all (an input a tool cannot read, no single primary, no truth for
+both) counts as one test, whatever truths and trees it would have covered.
+Guards are not among them: a guard is `not-worse`, and may not name the
+criterion's own measure. Each comparison of the family reports `family` (m),
+and `holm_alpha`, the level it was held to, where it was tested. The test is
+two-sided, so one test wrongly says "better" with a chance of at most
+alpha / 2. One criterion
+is one family: tests of different criteria are not corrected for each other.
+
+`not-worse` takes no such correction, because there a smaller alpha is the
+easier one to pass: it fails only when p < alpha. With 10 units worse and 2
+better, p = 0.0386 fails at 0.05 and would pass at 0.025.
 
 The verdict is the first of these that applies:
 
@@ -794,6 +834,7 @@ The verdict is the first of these that applies:
   tool cannot read), or there is none;
 - `not shown worse (p = X, n = N)`: a tested `not-worse` criterion, with the
   smallest p of its comparisons;
+- `met (largest p = X, n = N; Holm over M)`: a `better` criterion;
 - `met`.
 
 A guard observed worse that passes on its test is appended to `met` or
@@ -814,6 +855,13 @@ share of placed units is required: one unit placed by both is compared.
 Each criterion also carries `by_competitor`, the verdict against each `b`
 alone, so that one comparison that cannot be evaluated does not hide what was
 found against the others. The terminal shows them when there is more than one.
+
+A `subject-vs-each` criterion also carries `by_variant`: for each variant of
+the subject, its verdict and its own `by_competitor`; each of its comparisons
+names its `variant`. The criterion's verdict
+is over all of them, so it is met only where every variant meets it: a variant
+that fails is never hidden behind one that passes. `configurations` gives each
+config's `variant`, and the main tables hold every variant's primary.
 
 ## 11. Method log (`hk log check`)
 
@@ -904,6 +952,11 @@ The limits as `README.md` states them, word for word.
   git worktree add ../at-run <head>
   hk bench export <analysis> --root ../at-run --results <dir> --out <new dir>
   ```
+- A `better` criterion is corrected for its own tests only (Holm), not for
+  the other criteria of the analysis or for analyses run before: declare few
+  pass marks, before the results. A `not-worse` criterion is not corrected at
+  all, since a smaller alpha would make it easier to pass, and the more
+  variants and rivals it covers the more comparisons it must survive.
 - A `not-worse` criterion with a test is never reported as "met" or as
   equivalence. It reads "not shown worse (p = …, n = …)", with the smallest p
   of its comparisons: no difference was detected. A guard observed worse that

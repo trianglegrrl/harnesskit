@@ -240,7 +240,7 @@ def namespace_bench(criterion):
     configs = tuple(
         SimpleNamespace(
             id=name, tool="subject", input="in", tree="pt", primary=True,
-            analysis=("a",),
+            analysis=("a",), variant="",
         )
         for name in ("thin-1", "thin-2", "full")
     )

@@ -132,11 +132,21 @@ def _bench_score(args: argparse.Namespace) -> int:
 
 
 def verdict_lines(found: dict) -> Iterator[str]:
-    """A criterion's verdict, and the one against each of several rivals."""
+    """A criterion's verdict, the one for each of several variants of the
+    subject, and the one against each of several rivals."""
     yield f"criterion {found['criterion']} ({found['measure']}): {found['verdict']}"
-    if len(found["by_competitor"]) > 1:
-        for each in found["by_competitor"]:
-            yield f"  against {each['b']}: {each['verdict']}"
+    variants = found.get("by_variant", [])
+    if len(variants) < 2:
+        yield from _against(found["by_competitor"], "  ")
+    for each in variants if len(variants) > 1 else ():
+        yield f"  {each['variant'] or 'unnamed variant'}: {each['verdict']}"
+        yield from _against(each["by_competitor"], "    ")
+
+
+def _against(rivals: list[dict], indent: str) -> Iterator[str]:
+    if len(rivals) > 1:
+        for each in rivals:
+            yield f"{indent}against {each['b']}: {each['verdict']}"
 
 
 def _bench_export(args: argparse.Namespace) -> int:
