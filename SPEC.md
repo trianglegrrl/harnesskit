@@ -533,7 +533,8 @@ of the two hashes (Q: From the branch review), unless the project lists it:
 `[project] not_subject_code` names files and directories inside the project
 whose tracked code is no part of the subject: a test tree, or the
 whole source tree where the subject is a released package and not the
-checkout. That code is in neither hash, so adding or changing it leaves a lock
+checkout. The second is sound only where every config runs the subject
+from a hashed artefact (section 13). That code is in neither hash, so adding or changing it leaves a lock
 standing, and so does deleting it. `lock add` refuses a listed path that
 matches no tracked code file; `lock add --subject` does not look. What the
 protocol holds stays held though listed, a declared artefact or resource
@@ -930,7 +931,12 @@ The limits as `README.md` states them, word for word.
 - Code listed in `[project] not_subject_code` is in neither hash: the lock
   names it and nothing checks it. Use it for code that cannot shape a result,
   such as tests, or the checkout's own source where the subject is a released
-  package. A parser or mapping that imports such a file is refused; one that
+  package. Listing the subject's source is sound only where every config runs
+  the subject from a hashed artefact, such as a package pinned by its sha256
+  and installed by `prepare`. Where the tool runs from the working tree (an
+  editable install, or `python -m` from the checkout), do not list its source:
+  nothing would then tie the lock to the code that ran, and `hk` does not
+  detect this. A parser or mapping that imports such a file is refused; one that
   runs such a file by path is not seen, nor is a wrapper that starts one, like
   anything else a wrapper starts. A changed
   file of this kind is listed in `changed_since_lock`.
