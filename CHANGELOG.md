@@ -18,13 +18,16 @@ version.
   locked under 0.1 can still follow a change to its subject.
 - A harnesskit older than this ignores `Drops truth` in the method log and
   keeps scoring the truth. Move to 0.2 before using it.
+- Move the pin before adding any new key, in CI too: 0.1 refuses them. 0.2 can
+  export results made under 0.1. Read `criteria.tsv` by column name: columns
+  were added, and their order is not fixed.
 
 ### New declarations
 
 - **Variants.** A config may carry `variant = "<name>"`. There is one primary
   per tool, variant, input and analysis. `subject-vs-each` compares the
   primary of each variant of the subject with each other tool's primary, and
-  each criterion carries `by_variant`. The criterion is met only where every
+  each such criterion carries `by_variant`. The criterion is met only where every
   variant meets it. A variant with a primary anywhere in an analysis is owed a
   comparison with every rival there: where it has no single primary on a
   rival's dataset, the comparison cannot be evaluated and names the variant.
@@ -33,8 +36,10 @@ version.
   `correction = "holm"`. The tests of one criterion are judged together by
   Holm's method. A guard may not name the criterion's own measure.
   `not-worse` is unchanged and not corrected.
-- **`[project] not_subject_code`.** Code listed here is in neither hash; the
-  lock names it. It is for code that cannot shape a result, such as tests.
+- **`[project] not_subject_code`.** Tracked code listed here is in neither
+  hash, and the lock names it. Code the protocol holds stays held though
+  listed: code under `protocol_code`, or a parser, wrapper, declared artefact
+  or resource. The key is for code that cannot shape a result, such as tests.
   Listing the subject's own source is sound only where every config runs the
   subject from a hashed artefact, such as a package pinned by its sha256.
   Where the tool runs from the working tree, do not list its source: `hk`
@@ -48,8 +53,10 @@ version.
 
 ### Verdicts
 
-- A comparison where no unit was placed by both configs reads "cannot be
-  evaluated". It could read "not shown worse" before. Each comparison carries
+- A comparison on `conflicts` or `pair-conflicts` where no unit was placed by
+  both configs reads "cannot be evaluated". Before, it could read "met", "not
+  shown worse" or "not met". The other measures are compared as before. A
+  comparison of a counted measure over the same samples or pairs carries
   `a_placed`, `b_placed` and `both_placed`.
 - A `subject-vs-each` criterion gives the verdict against each other tool as
   `by_competitor`. Where one rival can be compared and another cannot, the
@@ -57,8 +64,15 @@ version.
   fails; `by_competitor` gives each rival's own verdict.
 - The shuffle check reports the conflict share it measured, the counts behind
   it and the floor, as `shuffle_check`.
-- A subject config that cannot read its input gives the reason "the tool
-  cannot read this input" and names the config. The verdict is the same.
+- A subject config that cannot read its input still counts when the subject's
+  side of a comparison is chosen. Where it is the one chosen, the comparison
+  reads "cannot be evaluated", gives the reason "the tool cannot read this
+  input" and names the config. Where the subject has one primary on the
+  rival's dataset, the verdict is the same as before. Where it has several, on
+  different inputs or trees, 0.1 left the unreadable one out and could compare
+  another in its place. Such a result read "met", "not shown worse" or "not
+  met", and can now read "cannot be evaluated". This is the stricter reading
+  and is kept on purpose.
 
 ### Checked earlier
 
@@ -74,9 +88,9 @@ version.
 
 ### Recorded
 
-- `run.json` and the export name files in no hash that sit beside hashed ones,
-  as `unhashed_beside_hashed`, and `hk bench run` warns of them. The record
-  refuses nothing.
+- `run.json` and the export name files that git does not track and no hash
+  holds, where they sit beside hashed ones, as `unhashed_beside_hashed`, and
+  `hk bench run` warns of them. The record refuses nothing.
 - The export carries `variant` for each config and on the comparisons of a
   `subject-vs-each` criterion, `dropped_truths`, and `not_subject_code`.
 
