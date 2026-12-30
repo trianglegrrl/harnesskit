@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 from harnesskit import callsdiff, codecheck, commands, declare, export, lock
@@ -118,18 +118,22 @@ def _bench_score(args: argparse.Namespace) -> int:
     return 0
 
 
+def verdict_lines(found: dict) -> Iterator[str]:
+    """A criterion's verdict, and the one against each of several rivals."""
+    yield f"criterion {found['criterion']} ({found['measure']}): {found['verdict']}"
+    if len(found["by_competitor"]) > 1:
+        for each in found["by_competitor"]:
+            yield f"  against {each['b']}: {each['verdict']}"
+
+
 def _bench_export(args: argparse.Namespace) -> int:
     document = export.export(args.root, args.analysis, args.results)
     for config in args.main:
         export.main_rows(document, config)
     export.write(document, args.out)
     for found in document["criteria"]:
-        print(
-            f"criterion {found['criterion']} ({found['measure']}): {found['verdict']}"
-        )
-        if len(found["by_competitor"]) > 1:
-            for each in found["by_competitor"]:
-                print(f"  against {each['b']}: {each['verdict']}")
+        for line in verdict_lines(found):
+            print(line)
     for tool in document["not_run"]:
         print(f"not run: {tool} (declared run, no config in {args.analysis})")
     if changed := document["changed_since_lock"]:
@@ -152,7 +156,8 @@ def _log_check(args: argparse.Namespace) -> int:
 def _lock_add(args: argparse.Namespace) -> int:
     path = lock.add(args.root, args.analysis, subject_only=args.subject)
     print(f"wrote {path.relative_to(args.root.resolve()).as_posix()}")
-    for warning in lock.scoring_warnings(path):
+    never = lock.criterion_warnings(args.root, args.analysis)
+    for warning in (*lock.scoring_warnings(path), *never):
         print(f"warning: {warning}")
     print("Commit it and push before a scored run.")
     return 0

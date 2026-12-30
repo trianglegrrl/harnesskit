@@ -173,13 +173,16 @@ reports, among the rules above:
 
 A launcher not found on `PATH` is a warning, as is each key with no effect.
 
-A criterion that could never be given a verdict is a warning too: no declared
-truth yields its measure, or a guard's, for both configurations of a
-comparison, or the subject has no single primary to set against another
-tool's. A truth reaches a config through its `dataset`, or through
-`config_pairs` for a self-consistency truth (the reduced config). Time and
-memory need no truth. `bench check` does not read the method log, so it looks
-at every declared truth; `lock add` looks at those the log names (section 8).
+A comparison of a criterion that could never be made, whatever the results,
+is a warning too: no declared truth yields its measure, or a guard's, for both
+configurations; the subject has no single primary to set against another
+tool's; no other tool has a primary config; or the analysis has no
+`scoring_trees` and the measure is a count. A truth reaches a config through
+its `dataset`, or through `config_pairs` for a self-consistency truth (the
+reduced config). Time and memory need no truth. A config whose `input` is
+still a placeholder is left out. `bench check` does not read the method log,
+so it looks at every declared truth; `lock add` looks at those the log names
+(section 8).
 
 Ids become file names, so the id of every tool, config, tree, dataset, input,
 truth, converter and analysis, and every sample id in a dataset's `samples`
@@ -545,8 +548,12 @@ For an analysis with `scoring_trees` it also refuses what scoring would refuse
 in the declaration: a truth that does not fit (section 9), no truth named in
 the method log, or no `canary_conflict_floor` (Q: Export).
 
-It refuses a criterion that could never be given a verdict on the truths the
-method log names (section 2, `hk bench check`), for any analysis.
+For any analysis it refuses a criterion of which no comparison could ever be
+met on the truths the method log names (section 2, `hk bench check`): for
+each other tool, the measure or a guard could never be compared. Where only
+some comparisons could never be made it writes the lock and warns: the
+criterion as a whole will read "cannot be evaluated" or "not met", and
+`by_competitor` carries the verdict against each other tool (section 10).
 `lock add --subject` does not make this check: the protocol is the one already
 locked, and a project locked before the check must still be able to follow a
 change to its subject.

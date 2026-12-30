@@ -90,41 +90,80 @@ def declared_datasets(bench: Bench, truths: Iterable[Truth]) -> list[tuple[Truth
     return found
 
 
+class Unevaluable(str):
+    """A comparison of a criterion that could never be made. `whole` is set
+    where this leaves no comparison of the criterion that could be met, its
+    guards counted: no verdict against any other tool could then be "met"."""
+
+    whole: bool = False
+
+
+NO_RIVAL = "no other tool has a primary config to compare with"
+NOTHING_SCORED = "the analysis has no scoring_trees, so nothing is scored"
+_EVERY = -1  # stands for every pair of the criterion
+
+
+def _of_criterion(
+    rule: Criterion,
+    pairs: list[tuple[str | None, str]],
+    scored_on: dict[str, set[tuple[str, str]]],
+    scores: bool,
+    which: str,
+) -> Iterator[tuple[str, str, int]]:
+    """(measure, what is wrong, which pair) for each comparison that could
+    never be made."""
+    if not pairs:
+        yield rule.measure, NO_RIVAL, _EVERY
+        return
+    for index, (a, b) in enumerate(pairs):
+        if a is None:
+            yield rule.measure, f"{NO_PRIMARY} {b}", index
+    for measure in dict.fromkeys((rule.measure, *rule.guard)):
+        if measure in FIGURES:
+            continue
+        if not scores:
+            yield measure, NOTHING_SCORED, _EVERY
+            continue
+        for index, (a, b) in enumerate(pairs):
+            if a is None or a not in scored_on or b not in scored_on:
+                continue
+            both = scored_on[a] & scored_on[b]
+            if not any(yields(measure, kind) for _, kind in both):
+                why = f"no truth {which}yields this for both {a} and {b}"
+                yield measure, why, index
+
+
 def unevaluable(
     bench: Bench,
     analysis: Analysis,
     truths: Iterable[tuple[Truth, str]],
     which: str = "",
-) -> list[str]:
+) -> list[Unevaluable]:
     """A line for each comparison of a criterion that could never be made,
-    whatever the results. `which` says which truths were looked at."""
+    whatever the results. `which` says which truths were looked at. A config
+    whose input is not declared yet is left out."""
     runs = {t.id for t in bench.tools if t.status == "run"}
-    configs = tuple(
-        c for c in bench.configs if analysis.id in c.analysis and c.tool in runs
-    )
     of_input = {i.id: i.dataset for i in bench.inputs}
+    configs = tuple(
+        c
+        for c in bench.configs
+        if analysis.id in c.analysis and c.tool in runs and c.input in of_input
+    )
 
     def dataset_of(config: Config) -> str:
         return of_input[config.input]
 
     scored_on = _truths_of(configs, dataset_of, truths)
     subject = bench.subject.id if bench.subject else ""
+    scores = bool(analysis.scoring_trees)
     found = []
     for number, rule in enumerate(analysis.criterion, start=1):
         pairs = list(sides(rule, subject, configs, configs, dataset_of))
-        for a, b in pairs:
-            if a is None:
-                found.append(f"criterion {number} ({rule.measure}): {NO_PRIMARY} {b}")
-        for measure in dict.fromkeys((rule.measure, *rule.guard)):
-            if measure in FIGURES:
-                continue
-            for a, b in pairs:
-                if a is None or a not in scored_on or b not in scored_on:
-                    continue
-                both = scored_on[a] & scored_on[b]
-                if not any(yields(measure, kind) for _, kind in both):
-                    found.append(
-                        f"criterion {number} ({measure}): no truth {which}yields "
-                        f"this for both {a} and {b}"
-                    )
+        wrong = list(_of_criterion(rule, pairs, scored_on, scores, which))
+        stopped = {index for _, _, index in wrong}
+        whole = _EVERY in stopped or (bool(pairs) and len(stopped) == len(pairs))
+        for measure, why, _ in wrong:
+            line = Unevaluable(f"criterion {number} ({measure}): {why}")
+            line.whole = whole
+            found.append(line)
     return found

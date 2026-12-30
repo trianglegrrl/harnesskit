@@ -215,6 +215,33 @@ def scoring_warnings(path: Path) -> list[str]:
     ]
 
 
+def _unevaluable(bench: Bench, analysis: Analysis, named: tuple) -> list:
+    used = [(found.truth, found.dataset) for found in named]
+    return pairing.unevaluable(bench, analysis, used, "named in the method log ")
+
+
+def criterion_warnings(root: Path, name: str) -> list[str]:
+    """Comparisons of a locked analysis that could never be made, where others
+    of the same criterion can: the lock is written, and the export will say
+    "cannot be evaluated" for the criterion as a whole."""
+    root = root.resolve()
+    analysis_id, _ = _split(name)
+    loaded = declare.load(root)
+    analysis = next(a for a in loaded.bench.analyses if a.id == analysis_id)
+    named = ()
+    if analysis.scoring_trees:
+        entries = list(methodlog.entry_numbers(methodlog.read_log(root), analysis.id))
+        named = truthsets.named_by_log(
+            root, analysis.id, loaded.bench, loaded.truths, entries
+        )
+    return [
+        f"{line}: the criterion as a whole can never be met; the export gives "
+        "the verdict against each other tool"
+        for line in _unevaluable(loaded.bench, analysis, named)
+        if not line.whole
+    ]
+
+
 def _check_scorable(
     root: Path,
     bench: Bench,
@@ -235,12 +262,11 @@ def _check_scorable(
             raise LockError("the analysis declares no canary_conflict_floor")
     if successor:  # the protocol is the one already locked: nothing to repair
         return
-    used = [(found.truth, found.dataset) for found in named]
-    which = "named in the method log "
-    if never := pairing.unevaluable(bench, analysis, used, which):
+    never = [line for line in _unevaluable(bench, analysis, named) if line.whole]
+    if never:
         raise LockError(
-            f"{never[0]}: the criterion could never be evaluated "
-            f"({len(never)} such comparison(s))"
+            f"{never[0]}: no comparison of this criterion could ever be met "
+            f"({len(never)} such line(s)); declare what is missing or remove it"
         )
 
 

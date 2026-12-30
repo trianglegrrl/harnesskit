@@ -2,6 +2,7 @@
 decides nothing."""
 
 import json
+import re
 
 import pytest
 from conftest import TESTS
@@ -181,6 +182,13 @@ def one_truth(root):
     text = path.read_text("utf-8")
     assert "lab, relatives" in text
     path.write_text(text.replace("lab, relatives", "lab"), encoding="utf-8")
+    # the two pass marks on pair-conflicts need `relatives`: without it they
+    # could never be judged, and `lock add` now refuses them
+    bench = root / "harness/bench.toml"
+    tables = re.split(r"(?m)^(?=\[)", bench.read_text("utf-8"))
+    kept = [t for t in tables if 'measure = "pair-conflicts"' not in t]
+    assert len(tables) - len(kept) == 2
+    bench.write_text("".join(kept), encoding="utf-8")
 
 
 def reuse_the_number(root):
