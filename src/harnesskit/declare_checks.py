@@ -147,18 +147,18 @@ def _subject(bench: Bench) -> Iterator[str]:
 
 
 def _primaries(bench: Bench) -> Iterator[str]:
-    """One primary for each tool, input and analysis; on a further tree there
-    may be one more, but never two on the same tree."""
+    """One primary for each tool, variant, input and analysis; on a further
+    tree there may be one more, but never two on the same tree."""
     runs = {tool.id for tool in bench.tools if tool.status == "run"}
-    groups: dict[tuple[str, str, str], list[Config]] = {}
+    groups: dict[tuple[str, str, str, str], list[Config]] = {}
     for config in bench.configs:
         if config.tool in runs:
             for analysis in config.analysis:
-                key = (config.tool, config.input, analysis)
+                key = (config.tool, config.variant, config.input, analysis)
                 groups[key] = [*groups.get(key, []), config]
-    for (tool, source, analysis), configs in groups.items():
+    for (tool, variant, source, analysis), configs in groups.items():
         primaries = Counter(c.tree for c in configs if c.primary)
-        where = f"{tool} on {source}"
+        where = f"{tool}{f' ({variant})' if variant else ''} on {source}"
         if not primaries:
             yield f"{where} for {analysis}: 0 primary configs; one is needed"
         for tree, count in primaries.items():

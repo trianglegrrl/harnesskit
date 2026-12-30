@@ -71,6 +71,10 @@ def _counted(rule: Criterion, measure: str, one: Cell, two: Cell) -> dict:
     met = _no_worse(rule, measure, a, b)
     found = {"a_value": a, "b_value": b, "a_only": a_only, "b_only": b_only}
     found |= shown
+    if rule.rule == "better":  # judged with the criterion's other tests: _holm
+        found["p"] = stats.mcnemar_exact(a_only, b_only)
+        found["observed_better"] = a > b if measure in _HIGHER else a < b
+        return found | {"n": len(pairs), "met": False}
     if rule.test:
         found["p"] = stats.mcnemar_exact(a_only, b_only)
         if rule.rule == "not-worse" and not met:
@@ -159,6 +163,11 @@ def _verdict(rule: Criterion, comparisons: list[dict]) -> str:
     if None in found or not found:
         return UNKNOWN
     tested = [c for c in comparisons if "p" in c]
+    if rule.rule == "better":
+        own = [c for c in tested if "family" in c]
+        weakest = max(own, key=lambda c: c["p"])
+        said = f"{MET} (largest {_numbers(weakest)}; Holm over {weakest['family']})"
+        return said + _worse_guards(rule, comparisons)
     if rule.rule != "not-worse" or not tested:
         return MET + _worse_guards(rule, comparisons)
     # no difference was detected, which does not show the two equivalent
@@ -195,9 +204,53 @@ def _judge(score: Score, figures: Mapping, rule: Criterion) -> list[dict]:
             continue
         comparisons += _compare(score, figures, rule, rule.measure, a, b)
         for name in rule.guard:  # a guard must also be not worse
-            guard = Criterion(**vars(rule) | {"measure": name, "rule": "not-worse"})
+            plain = {"measure": name, "rule": "not-worse", "correction": ""}
+            guard = Criterion(**vars(rule) | plain)
             comparisons += _compare(score, figures, guard, name, a, b)
     return comparisons
+
+
+def _holm(rule: Criterion, comparisons: list[dict]) -> list[dict]:
+    """Judge the tests of a `better` criterion together (Holm 1979, Scand. J.
+    Statist. 6:65). The family is every comparison on the criterion's own
+    measure: each a, b, truth and tree once, whatever the repetitions, and one
+    that could not be tested too, so that what was declared fixes its size.
+    The smallest p must be at most alpha / m, the next alpha / (m - 1), and so
+    on; after the first that is not, none is met."""
+    own = [c for c in comparisons if c.get("measure", rule.measure) == rule.measure]
+    members: dict[tuple, list[dict]] = {}
+    for c in own:
+        key = (c.get("a"), c["b"], c.get("truth"), c.get("tree"))
+        members.setdefault(key, []).append(c)
+    tested = []
+    for found in members.values():
+        if all("p" in c for c in found):
+            # a repetition not observed better cannot show better at any alpha
+            shown = all(c["observed_better"] for c in found)
+            tested.append((max(c["p"] for c in found) if shown else 1.0, found))
+    judged: dict[int, dict] = {id(c): {"family": len(members)} for c in own}
+    stopped = False
+    for step, (p, found) in enumerate(sorted(tested, key=lambda t: t[0])):
+        threshold = rule.alpha / (len(members) - step)
+        stopped = stopped or p > threshold
+        for c in found:
+            judged[id(c)] |= {"holm_alpha": threshold, "met": not stopped}
+    return [c | judged.get(id(c), {}) for c in comparisons]
+
+
+def _by_variant(
+    rule: Criterion, comparisons: list[dict], variant_of: Mapping[str, str]
+) -> list[dict]:
+    """The verdict for each variant of the subject, with the one against each
+    `b`. A comparison with no single primary of the subject counts against
+    every variant."""
+    variants = dict.fromkeys(variant_of[c["a"]] for c in comparisons if "a" in c)
+    found = []
+    for variant in variants or [""]:
+        own = [c for c in comparisons if variant_of.get(c.get("a"), variant) == variant]
+        about = {"variant": variant, "verdict": _verdict(rule, own)}
+        found.append(about | {"by_competitor": _by_competitor(rule, own)})
+    return found
 
 
 def _beside(rule: Criterion, comparison: dict) -> dict:
@@ -221,15 +274,20 @@ def evaluate(score: Score, figures: Mapping[str, dict]) -> list[dict]:
     found = []
     for number, rule in enumerate(score.context.analysis.criterion, start=1):
         comparisons = [_beside(rule, c) for c in _judge(score, figures, rule)]
-        found.append(
-            {
-                "criterion": number,
-                "measure": rule.measure,
-                "compare": rule.compare,
-                "rule": rule.rule,
-                "verdict": _verdict(rule, comparisons),
-                "by_competitor": _by_competitor(rule, comparisons),
-                "comparisons": comparisons,
-            }
-        )
+        if rule.rule == "better":
+            comparisons = _holm(rule, comparisons)
+        entry = {
+            "criterion": number,
+            "measure": rule.measure,
+            "compare": rule.compare,
+            "rule": rule.rule,
+            "verdict": _verdict(rule, comparisons),
+            "by_competitor": _by_competitor(rule, comparisons),
+        }
+        if rule.compare == "subject-vs-each":
+            context = score.context
+            every = (*context.configs, *context.unreadable)
+            variant_of = {c.id: c.variant for c in every}
+            entry["by_variant"] = _by_variant(rule, comparisons, variant_of)
+        found.append(entry | {"comparisons": comparisons})
     return found

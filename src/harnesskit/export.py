@@ -202,6 +202,7 @@ def _configurations(context: score.Context) -> dict[str, dict]:
         _one_value(config.id, "platform", platforms)
         _one_value(config.id, "install_sha256", installs)
         found[config.id] = {
+            "variant": config.variant,
             "platform": next(iter(platforms.values()), None),
             "install_sha256": installs,
         }

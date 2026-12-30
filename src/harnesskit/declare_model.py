@@ -33,6 +33,8 @@ class Criterion:
     test: str
     alpha: float | None
     guard: tuple[str, ...]
+    # for the rule "better": how its tests are corrected for being several
+    correction: str = ""
 
 
 @dataclass(frozen=True)
@@ -146,6 +148,8 @@ class Config:
     max_failed: float | None
     prepare: tuple[str, ...]
     cpus: int | None = None  # pinned where the system can
+    # one way of running the tool among several; each has its own primary
+    variant: str = ""
 
 
 @dataclass(frozen=True)

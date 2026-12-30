@@ -227,6 +227,16 @@ It ends with `n=4 exact=4` for each of three repetitions and writes `../export`.
   `.`, `_` and `-`, not starting with `.` or `-`. An analysis id takes no `.`
   and starts with a letter or digit, since it names its lock. Two ids of one
   kind, or two sample ids of one dataset, may not differ only in case.
+- **Variants**: a tool with more than one way of running (two engines, say)
+  puts `variant = "<name>"` on its configs. Each variant has its own primary
+  config, is compared with every other tool's primaries, and gets its own
+  verdict (`by_variant` in the export); the criterion as a whole is met only
+  where every variant meets it. A way of running that should not come under
+  the pass marks stays a config that is not primary.
+- **Pass mark rules**: `not-worse`, `within-margin` (with `margin`) and
+  `better`. `better` needs `test = "mcnemar-exact"`, `alpha` and
+  `correction = "holm"`: the subject must be observed better, and the tests of
+  one criterion are judged together by Holm's method.
 - **Keys with no effect** in 0.1: `runtime`, `ranked_output`, `depths` and
   `seeds` are recorded and nothing is done with them; `bench check` warns of
   each. `depths` and `seeds` are optional.
@@ -296,6 +306,11 @@ It ends with `n=4 exact=4` for each of three repetitions and writes `../export`.
   git worktree add ../at-run <head>
   hk bench export <analysis> --root ../at-run --results <dir> --out <new dir>
   ```
+- A `better` criterion is corrected for its own tests only (Holm), not for
+  the other criteria of the analysis or for analyses run before: declare few
+  pass marks, before the results. A `not-worse` criterion is not corrected at
+  all, since a smaller alpha would make it easier to pass, and the more
+  variants and rivals it covers the more comparisons it must survive.
 - A `not-worse` criterion with a test is never reported as "met" or as
   equivalence. It reads "not shown worse (p = …, n = …)", with the smallest p
   of its comparisons: no difference was detected. A guard observed worse that

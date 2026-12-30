@@ -23,17 +23,22 @@ def yields(measure: str, kind: str) -> bool:
 
 def subject_for(
     own: Iterable[Config], subject: str, dataset_of: Callable, other: Config
-) -> Config | None:
-    """The subject's primary on the same dataset: same input, else same tree,
-    else the only one there is."""
+) -> list[Config | None]:
+    """For each variant of the subject, its primary on the same dataset: same
+    input, else same tree, else the only one there is. None for a variant with
+    no single one, and one None where the subject has no primary there."""
     dataset = dataset_of(other)
-    found = [
-        c for c in own if c.tool == subject and c.primary and dataset_of(c) == dataset
-    ]
-    for key in ("input", "tree"):
-        if narrowed := [c for c in found if getattr(c, key) == getattr(other, key)]:
-            found = narrowed
-    return found[0] if len(found) == 1 else None
+    variants: dict[str, list[Config]] = {}
+    for config in own:
+        if config.tool == subject and config.primary and dataset_of(config) == dataset:
+            variants.setdefault(config.variant, []).append(config)
+    chosen: list[Config | None] = []
+    for found in variants.values():
+        for key in ("input", "tree"):
+            if narrowed := [c for c in found if getattr(c, key) == getattr(other, key)]:
+                found = narrowed
+        chosen.append(found[0] if len(found) == 1 else None)
+    return chosen or [None]
 
 
 def sides(
@@ -43,8 +48,9 @@ def sides(
     others: Iterable[Config],
     dataset_of: Callable,
 ) -> Iterator[tuple[str | None, str]]:
-    """(a, b) for each comparison; a is None where the subject has no single
-    primary to set against b. `own` holds the configs the subject's side is
+    """(a, b) for each comparison: each variant of the subject against each
+    other primary; a is None where the subject has no single primary to set
+    against b. `own` holds the configs the subject's side is
     taken from, `others` those it is compared with."""
     if rule.compare == "config-vs-config":
         yield rule.a, rule.b
@@ -52,8 +58,8 @@ def sides(
     own = tuple(own)
     for other in others:
         if other.primary and other.tool != subject:
-            found = subject_for(own, subject, dataset_of, other)
-            yield found.id if found else None, other.id
+            for found in subject_for(own, subject, dataset_of, other):
+                yield found.id if found else None, other.id
 
 
 def _truths_of(
